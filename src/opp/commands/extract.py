@@ -16,7 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 from opp.contracts import Manifest
-from opp.detector import FormatType
+from opp.detector import FormatType, detect_format
 from opp.error_handler import ErrorHandler
 from opp.logger import get_logger
 from opp.pipeline import OPPPipeline, ProcessingResult
@@ -27,6 +27,22 @@ from opp.cliutils import (
     _detect_format_from_extension,
     get_opp_version,
 )
+
+
+def _manifest_format(path: Path) -> str:
+    """Format label written into the manifest.
+
+    Uses the content detector (the same one the pipeline extracts with) so the
+    manifest cannot contradict what was actually extracted — an ``.ipynb`` used
+    to be labelled ``UNKNOWN`` because only the extension map was consulted
+    (#165). Falls back to the extension map for formats the detector does not
+    model (e.g. ``.md`` -> ``MARKDOWN``) and keeps the historical upper-case
+    spelling so existing consumers see no change for known formats.
+    """
+    detected, _confidence = detect_format(path)
+    if detected is not FormatType.UNKNOWN:
+        return detected.value.upper()
+    return _detect_format_from_extension(path)
 
 
 def _record_file_result(stats: dict, record: dict) -> None:
@@ -286,7 +302,7 @@ def process_single_file(
             "source": {
                 "file_path": str(file_path.resolve()),
                 "original_filename": file_path.name,
-                "format": _detect_format_from_extension(file_path),
+                "format": _manifest_format(file_path),
                 "file_size_bytes": file_size,
                 "file_hash_md5": file_hash,
             },
