@@ -77,6 +77,10 @@ pip install -e ".[email]"
 
 ## Quick Start
 
+> **跑测试要先补 extras**：`pip install -e ".[dev,mcp]"`。
+> 只装 `.[dev]` 时 MCP 相关用例会在**收集期**报 `ModuleNotFoundError`（`fastmcp` / `anyio`，表现为 6 个 error 而不是用例失败）；
+> `.[mcp]` 的定义见本文件后面的「MCP Server」段。裸 `pip install -e .` 只保证产品可用，不保证 `make test` 可跑。
+
 ### Python API
 
 ```python
