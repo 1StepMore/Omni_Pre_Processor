@@ -32,17 +32,18 @@ from opp.cliutils import (
 def _manifest_format(path: Path) -> str:
     """Format label written into the manifest.
 
-    Uses the content detector (the same one the pipeline extracts with) so the
-    manifest cannot contradict what was actually extracted — an ``.ipynb`` used
-    to be labelled ``UNKNOWN`` because only the extension map was consulted
-    (#165). Falls back to the extension map for formats the detector does not
-    model (e.g. ``.md`` -> ``MARKDOWN``) and keeps the historical upper-case
-    spelling so existing consumers see no change for known formats.
+    Extension map first — it is the historical spelling every consumer already
+    sees (``PDF``/``DOCX``/``EML``/``MSG``/``MARKDOWN``), so nothing changes for
+    known extensions. Only when the map yields ``UNKNOWN`` do we consult the
+    content detector, which is what the pipeline actually extracts with: an
+    ``.ipynb`` used to be labelled ``UNKNOWN`` while ipynb was extracted
+    (#165).
     """
+    by_extension = _detect_format_from_extension(path)
+    if by_extension != "UNKNOWN":
+        return by_extension
     detected, _confidence = detect_format(path)
-    if detected is not FormatType.UNKNOWN:
-        return detected.value.upper()
-    return _detect_format_from_extension(path)
+    return detected.value.upper()
 
 
 def _record_file_result(stats: dict, record: dict) -> None:
