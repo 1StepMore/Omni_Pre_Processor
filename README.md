@@ -42,6 +42,25 @@ Document content extraction for DOCX, PPTX, PDF, XLSX, CSV, JSON, XML, HTML, EPU
 - **Manifest metadata** - JSON manifest with source info, extraction stats, and image data
 - **Skeleton preservation** - Original ZIP structure preserved for downstream XLIFF backfill (DOCX/PPTX/EPUB; HTML and XLSX synthesise theirs — see [skeleton.zip](#skeletozip))
 
+## Platform support
+
+**Tested: Windows 11 and Linux (Ubuntu 24.04, x86_64).** Every release check runs
+the full lifecycle on both — install → CLI → a real artifact → the test suite.
+
+**macOS: not tested.** We have no macOS machine, so nothing here has been verified
+on it. It is likely close to Linux (POSIX userland, system tzdata, no `chcp`), but
+the differences below are unmeasured — treat any macOS run as **unverified** and
+please open an issue with `uname -a` + the command + the output:
+
+| area | macOS vs Linux |
+|:--|:--|
+| userland | BSD `sed -i ''`, `awk`, `date -r` differ from GNU |
+| `timeout` | not shipped; needs `brew install coreutils` (then `gtimeout`) |
+| filesystem | APFS default is **case-insensitive** (Linux is case-sensitive) |
+| process model | `multiprocessing` defaults to `spawn` (Linux uses `fork`) |
+| python | usually Homebrew's `/opt/homebrew/bin/python3`; `/usr/bin/python3` is a stub |
+| accelerators | Apple Silicon has no CUDA (torch uses MPS; some steps are CPU-only) |
+
 ## Prerequisites
 
 - **Python >= 3.13** — required by all Omni Suite components (OPP, OL, ORF).
