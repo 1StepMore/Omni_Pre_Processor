@@ -13,6 +13,7 @@ import tempfile
 from pathlib import Path
 
 from opp.error_handler import ErrorHandler
+from opp import __version__
 from opp.logger import setup_logger, get_logger
 from opp.pipeline import OPPPipeline
 
@@ -436,7 +437,7 @@ def main(argv: list[str] | None = None) -> int:
             )
 
     if args.verbose:
-        logger.info("OPP CLI v0.1.0")
+        logger.info(f"OPP CLI v{__version__}")
         logger.info(f"Processing {len(args.files)} input(s)")
 
     error_handler = ErrorHandler()
