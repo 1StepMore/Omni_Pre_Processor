@@ -96,7 +96,7 @@ def __getattr__(name: str) -> Any:
 
 
 # ─────────────────────────────────────────────────────────────────────
-# Tool schemas exposed to MCP clients (used by @server.list_tools())
+# Tool schemas exposed to MCP clients (used by ``_handle_list_tools``)
 # ─────────────────────────────────────────────────────────────────────
 
 _TOOL_SCHEMAS: list[dict[str, Any]] = [
@@ -305,20 +305,39 @@ _TOOL_DISPATCH: dict[str, Any] = {
 }
 
 
-# Build the standard mcp Server instance.
-server: Server = Server("opp-mcp")
+# ─────────────────────────────────────────────────────────────────────
+# MCP transport handlers (mcp 2.x callback API)
+# ─────────────────────────────────────────────────────────────────────
 
 
-@server.list_tools()
+class _Tool(types.Tool):
+    """``mcp.types.Tool`` with the 1.x camelCase attribute name.
+
+    mcp 2.x renamed the model fields to snake_case (``input_schema``) while
+    keeping the wire alias (``inputSchema``). Tests and external callers read
+    ``tool.inputSchema`` directly, so expose it as a read-only property. The
+    serialised wire shape is unchanged.
+    """
+
+    @property
+    def inputSchema(self) -> dict[str, Any]:  # noqa: N802 (MCP wire name)
+        return self.input_schema
+
+
 async def _handle_list_tools() -> list[types.Tool]:
-    return [types.Tool(**schema) for schema in _TOOL_SCHEMAS]
+    """Build the nine ``Tool`` definitions advertised to MCP clients."""
+    return [_Tool(**schema) for schema in _TOOL_SCHEMAS]
 
 
-@server.call_tool()
-async def _handle_call_tool(
-    name: str, arguments: dict[str, Any]
+async def _dispatch(
+    name: str, arguments: dict[str, Any], ctx: Any = None
 ) -> list[types.TextContent]:
     """Dispatch a tool call to the appropriate module-level function.
+
+    ``ctx`` is the mcp 2.x ``ServerRequestContext`` for calls that arrive over
+    the transport; it is ``None`` for in-process callers (tests). Tracing in
+    OPP is argument-driven (W3C ``traceparent``), so the context is currently
+    unused but kept in the signature for future session/meta lookups.
 
     The ``mcp_error_boundary`` decorator on the tool functions already
     converts uncaught exceptions into safe error dicts, but the standard
@@ -445,6 +464,56 @@ async def _handle_call_tool(
                 type="text", text=json.dumps(result, ensure_ascii=False)
             )
         ]
+
+
+async def _handle_call_tool(
+    name: str, arguments: dict[str, Any]
+) -> list[types.TextContent]:
+    """Test-friendly in-process entry point.
+
+    Keeps the 1.x shape (``list[types.TextContent]``) that existing tests and
+    direct callers use, while the transport goes through ``_on_call_tool``.
+    """
+    return await _dispatch(name, arguments)
+
+
+async def _on_list_tools(
+    _ctx: Any, _params: Any
+) -> types.ListToolsResult:
+    """mcp 2.x callback: wrap ``_handle_list_tools`` in ``ListToolsResult``."""
+    return types.ListToolsResult(tools=await _handle_list_tools())
+
+
+async def _on_call_tool(
+    ctx: Any, params: types.CallToolRequestParams
+) -> types.CallToolResult:
+    """mcp 2.x callback: wrap ``_dispatch`` in a ``CallToolResult``.
+
+    An exception that escapes the dispatcher is converted to an
+    ``is_error=True`` result, matching the 1.x ``raise_exceptions=False``
+    behaviour.
+    """
+    try:
+        content = await _dispatch(params.name, params.arguments or {}, ctx)
+        return types.CallToolResult(content=content, is_error=False)
+    except Exception as exc:
+        logger.exception("Unhandled error in tool %s", params.name)
+        return types.CallToolResult(
+            content=[
+                types.TextContent(
+                    type="text", text=f"{type(exc).__name__}: {exc}"
+                )
+            ],
+            is_error=True,
+        )
+
+
+# Build the standard mcp Server instance (mcp 2.x callback registration).
+server: Server = Server(
+    "opp-mcp",
+    on_list_tools=_on_list_tools,
+    on_call_tool=_on_call_tool,
+)
 
 
 def _bind_argument_error(
