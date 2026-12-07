@@ -33,4 +33,4 @@
 | docs/hermes-integration.md | 315 |
 | docs/hermes-plugin-installation.md | 263 |
 | docs/opencode-installation.md | 161 |
-| docs/rules/extraction-contract.md | 55 |
+| docs/rules/extraction-contract.md | 62 |

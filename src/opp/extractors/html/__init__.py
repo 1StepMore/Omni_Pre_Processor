@@ -21,12 +21,12 @@ from opp.config import is_table_paragraph_units_enabled
 from opp.extractors.base import ExtractorBase
 from opp.extractors.html.markdown_converter import (
     DOCLING_AVAILABLE,
-    check_quality,
     extract_text_from_tree,
     extract_with_docling,
     extract_with_readability,
     html_to_markdown,
     resolve_relative_paths,
+    select_extraction,
     strip_scripts_and_styles,
 )
 from opp.extractors.html.markdown_converter import (
@@ -37,6 +37,12 @@ from opp.extractors.html.markdown_converter import (
 )
 from opp.extractors.html.markdown_converter import (
     READABILITY_AVAILABLE as READABILITY_AVAILABLE,
+)
+from opp.extractors.html.markdown_converter import (
+    # 再导出契约：`check_quality` 仍是 HTML 子模块的公开助手（OPP#181 后只剩
+    # 「空结果不可用」这一条事实）。显式别名让再导出意图对 ruff(F401) 与读者
+    # 都成立，不因本包内不再调用而被删掉。
+    check_quality as check_quality,
 )
 from opp.extractors.html.spa_detector import detect_js_heavy
 from opp.extractors.html.table_extractor import _check_table_broken, fix_tables
@@ -361,37 +367,40 @@ class HTMLExtractor(ExtractorBase):
             extracted_text = self._extract_with_readability(
                 content, warnings
             )
-            quality_ok, quality_reason = self._check_quality(
-                extracted_text, content
-            )
-            if not quality_ok and DOCLING_AVAILABLE:
-                logger.info(
-                    f"readability质量较低 ({quality_reason})，切换到docling"
-                )
-                warnings.append(
-                    f"readability质量较低 ({quality_reason})，切换到docling"
-                )
-                # E2E-82: same fallback contract for the simple→docling path.
+            if DOCLING_AVAILABLE:
+                # OPP#181: no subjective gate between the engines. Both
+                # candidates are extracted, then the measurable metrics
+                # decide; the emptiness contract of E2E-82 (never accept
+                # a silent empty result) is preserved by the comparator,
+                # where an empty candidate scores 0 body characters.
+                docling_text = ""
                 try:
-                    extracted_text = self._extract_with_docling(content)
+                    docling_text = self._extract_with_docling(content)
                 except Exception as e:
                     logger.warning(
                         f"docling failed ({type(e).__name__}: {e}), "
-                        f"降级到readability"
+                        f"保留readability结果"
                     )
                     warnings.append(
-                        f"docling失败 ({type(e).__name__})，降级到readability"
+                        f"docling失败 ({type(e).__name__})，保留readability结果"
                     )
-                    # Keep the readability result we already have.
                 else:
-                    if not extracted_text or not extracted_text.strip():
+                    if not docling_text or not docling_text.strip():
                         logger.warning(
-                            "docling returned empty result, using readability fallback"
+                            "docling returned empty result, 保留readability结果"
                         )
                         warnings.append(
-                            "docling返回空结果，使用readability结果"
+                            "docling返回空结果，保留readability结果"
                         )
-                        # Keep the readability result.
+                if docling_text and docling_text.strip():
+                    extracted_text = self._select_extraction(
+                        {
+                            "readability": extracted_text,
+                            "docling": docling_text,
+                        },
+                        content,
+                        warnings,
+                    )
 
         if not MARKDOWNIFY_AVAILABLE:
             # Without markdownify, html_to_markdown() returns the raw HTML, which
@@ -511,10 +520,35 @@ class HTMLExtractor(ExtractorBase):
     def _strip_scripts_and_styles(self, html_content: str) -> str:
         return strip_scripts_and_styles(html_content)
 
-    def _check_quality(
-        self, extracted_text: str, original_html: str
-    ) -> tuple[bool, str]:
-        return check_quality(extracted_text, original_html)
+    def _select_extraction(
+        self,
+        candidates: dict[str, str],
+        original_html: str,
+        warnings: list[str],
+    ) -> str:
+        """Pick one extraction by measurable metrics and record why.
+
+        The decision log is the repo's existing structured logger: the
+        ``html_extraction_decision`` event carries ``chosen``, ``metrics``
+        and ``reason`` as fields (JSON sink), so a run can be audited
+        after the fact instead of replaying the file.
+        """
+        chosen, metrics, reason = select_extraction(
+            candidates, original_html
+        )
+        logger.info(
+            "html_extraction_decision",
+            extra={
+                "chosen": chosen,
+                "metrics": metrics,
+                "reason": reason,
+            },
+        )
+        if chosen != next(iter(candidates)):
+            warnings.append(
+                f"按确定性指标选择{chosen}（{reason}）"
+            )
+        return candidates[chosen]
 
     def _html_to_markdown(
         self,
