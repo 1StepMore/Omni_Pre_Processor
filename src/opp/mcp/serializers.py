@@ -166,8 +166,14 @@ class ExtractionResultSerializer:
                 ),
             }
 
+            # Issue #173: a failed extraction must never be reported as a
+            # success. ``errors`` is the failure signal used by the CLI, and an
+            # UNKNOWN input yields no extraction result at all (it is reported
+            # through ``warnings``), so both map to ``success: false`` here.
+            success = not result.errors and result.extraction_result is not None
+
             return {
-                "success": True,
+                "success": success,
                 **data,
             }
 

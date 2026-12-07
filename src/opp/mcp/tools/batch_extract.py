@@ -215,7 +215,13 @@ async def batch_extract(
                 "file_path": file_path,
                 **serialized,
             })
-            successful += 1
+            # Issue #173: count the entry by its own verdict, not by the mere
+            # fact that serialization returned. A broken/unsupported/UNKNOWN
+            # file serializes with success=false and belongs in ``failed``.
+            if serialized.get("success") is True:
+                successful += 1
+            else:
+                failed += 1
         except Exception as e:
             # T-07: raw detail is logged server-side only.
             logger.warning(
