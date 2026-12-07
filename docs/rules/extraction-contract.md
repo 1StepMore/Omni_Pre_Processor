@@ -46,6 +46,13 @@
 - **代码**：`src/opp/mcp/_errors.py`、`src/opp/mcp/tools/detect_format.py`。
 - **测试**：`tests/mcp/test_allowed_extensions_contract.py`。
 
+### R7 候选抽取结果按确定性指标择优，并记决策日志（H2）
+
+- **条款**：`check_quality` 只保留一条事实——输出 `strip()` 后为空 ⇒ 不可用。原三条主观阈值（导航词 ≥3、`text_ratio < 0.5`、`<100` 字符且原文 `>500`）全部删除。两个候选（readability / docling）都抽出来后交给 `compare_extractions`：先比链接保留率（差 >0.05 才分胜负，0.05 是链接计数整数噪声的容差带），再比正文字符数，再比段落数；全平手取调用顺序第一个并在日志写 `tie`。胜者、各项指标、决定依据以 `{chosen, metrics, reason}` 写进既有结构化 logger（事件 `html_extraction_decision`），不新建第二套记录机制。
+- **为什么**：#181 之前这三条常数都是「拍脑袋」：合法的一页文档会被长度下限判死，堆满导航词的正文却被放过；换不换引擎取决于阈值调参而不是哪份结果真的留住了更多原文。指标是可复现、可对比、可在事后日志里复核的。
+- **代码**：`src/opp/extractors/html/markdown_converter.py:358`（`compare_extractions`）、`src/opp/extractors/html/markdown_converter.py:236`（容差常量及其注释）、`src/opp/extractors/html/__init__.py:523`（`_select_extraction` 写决策日志）。
+- **测试**：`tests/test_html_extraction_metrics.py`、`tests/test_e2e_82_docling_fallback.py::TestSimpleModePickByMetrics`。
+
 ## 明确不做
 
 | 项 | 结论 | 依据 |
