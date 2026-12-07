@@ -40,8 +40,50 @@ _ZIP_FORMAT_TO_TYPE: dict[str, FormatType] = {
     "pptx": FormatType.PPTX,
     "xlsx": FormatType.XLSX,
     "epub": FormatType.EPUB,
-    "odt": FormatType.ODT,
 }
+
+# Extensions OPP deliberately refuses. Detection returns UNKNOWN and the
+# pipeline surfaces the hint verbatim, so users get an actionable next step
+# instead of "No extractor available" / "不支持的文件格式".
+#
+# Why reject instead of widening ``supported_extensions()`` (issue #174):
+# * ``.doc`` is the legacy OLE binary format; python-docx cannot parse it.
+# * ``.docm`` / ``.pptm`` are macro-enabled OOXML packages. python-docx /
+#   python-pptx reject their content types ("not a Word/PowerPoint file"),
+#   and OPP does not want to carry macro payloads through the pipeline.
+# * ``.potx`` is a PowerPoint template package; python-pptx rejects its
+#   template content type as well.
+# * ``.odt`` needs an extractor that does not exist (ODT is not OOXML).
+# Accepting any of them would recreate the exact "detected → extraction
+# always fails" contract break this issue is about.
+UNSUPPORTED_EXTENSIONS: dict[str, str] = {
+    ".doc": "旧版 .doc 暂不支持，请另存为 .docx",
+    ".docm": "启用宏的 .docm 暂不支持，请另存为 .docx",
+    ".potx": "PowerPoint 模板 .potx 暂不支持，请另存为 .pptx",
+    ".pptm": "启用宏的 .pptm 暂不支持，请另存为 .pptx",
+    ".odt": "ODT 暂不支持，请另存为 .docx",
+}
+
+# Suffix → (FormatType, confidence) for formats identified by extension after
+# magic-byte sniffing fails. Every entry MUST resolve to a FormatType that
+# ``OPPPipeline.extractors`` implements and that extractor MUST list the
+# suffix in ``supported_extensions()`` — pinned by
+# ``tests/test_format_contract.py``.
+EXTENSION_FORMATS: dict[str, tuple[FormatType, float]] = {
+    ".pdf": (FormatType.PDF, 0.5),
+    ".docx": (FormatType.DOCX, 0.5),
+    ".pptx": (FormatType.PPTX, 0.5),
+    ".xlsx": (FormatType.XLSX, 1.0),
+    ".csv": (FormatType.CSV, 1.0),
+    ".tsv": (FormatType.CSV, 1.0),
+    ".json": (FormatType.JSON, 1.0),
+    ".xml": (FormatType.XML, 1.0),
+    ".ipynb": (FormatType.IPYNB, 1.0),
+}
+
+EMAIL_EXTENSIONS = (".eml", ".msg")
+HTML_EXTENSIONS = (".html", ".htm")
+IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".tiff", ".bmp")
 
 
 def _disambiguate_zip_format(path: Path) -> str:
@@ -57,9 +99,9 @@ def _disambiguate_zip_format(path: Path) -> str:
             if "META-INF/container.xml" in names:
                 if any(n.startswith("OEBPS/") for n in names):
                     return "epub"
-                return "odt"
-            if "content.xml" in names:
-                return "odt"
+                # An ODF container (ODT/ODS/ODP) — no extractor exists, so
+                # fall through to UNKNOWN rather than promising ODT.
+                return "zip/unknown"
     except (zipfile.BadZipFile, FileNotFoundError, PermissionError):
         pass
     return "zip/unknown"
@@ -78,11 +120,16 @@ def detect_format(path: Path | str) -> tuple[FormatType, float]:
     # Email containers are identified by extension: a multipart EML/MSG body
     # can itself contain an HTML part, so content sniffing below must not win.
     ext = path.suffix.lower()
-    if ext in (".eml", ".msg"):
+    if ext in EMAIL_EXTENSIONS:
         return (FormatType.EMAIL, 1.0)
 
+    # Deliberately unsupported extensions must never reach a concrete
+    # FormatType. Checked before ZIP sniffing because .docm/.pptm/.potx are
+    # ZIP containers and would otherwise be "disambiguated" into DOCX/PPTX.
+    if ext in UNSUPPORTED_EXTENSIONS:
+        return (FormatType.UNKNOWN, 0.0)
+
     if header.startswith(b"PK"):
-        ext = path.suffix.lower()
         if ext == ".docx":
             return (FormatType.DOCX, 1.0)
         elif ext == ".pptx":
@@ -91,10 +138,6 @@ def detect_format(path: Path | str) -> tuple[FormatType, float]:
             return (FormatType.XLSX, 1.0)
         elif ext == ".epub":
             return (FormatType.EPUB, 1.0)
-        elif ext in (".doc", ".docm"):
-            return (FormatType.DOCX, 0.5)
-        elif ext == ".potx":
-            return (FormatType.PPTX, 0.5)
         zip_fmt = _disambiguate_zip_format(path)
         if zip_fmt in _ZIP_FORMAT_TO_TYPE:
             return (_ZIP_FORMAT_TO_TYPE[zip_fmt], 0.9)
@@ -103,28 +146,12 @@ def detect_format(path: Path | str) -> tuple[FormatType, float]:
     if header.startswith(b"%PDF"):
         return (FormatType.PDF, 1.0)
 
-    ext = path.suffix.lower()
-    if ext == ".pdf":
-        return (FormatType.PDF, 0.5)
-    elif ext in (".docx", ".doc", ".docm"):
-        return (FormatType.DOCX, 0.5)
-    elif ext in (".pptx", ".potx", ".pptm"):
-        return (FormatType.PPTX, 0.5)
-    elif ext == ".xlsx":
-        return (FormatType.XLSX, 1.0)
-    elif ext == ".csv":
-        return (FormatType.CSV, 1.0)
-    elif ext == ".json":
-        return (FormatType.JSON, 1.0)
-    elif ext == ".xml":
-        return (FormatType.XML, 1.0)
-    elif ext == ".ipynb":
-        # 2026-06-18 round 14 #4: check .ipynb extension FIRST. The .ipynb
-        # file IS valid JSON (notebook is a JSON array of cells), so the
-        # "first byte is { or [" check at the bottom of this function
-        # would otherwise misclassify it as JSON. The IPYNBExtractor is
-        # wired in pipeline.py:72 and produces proper cells/code extraction.
-        return (FormatType.IPYNB, 1.0)
+    # 2026-06-18 round 14 #4: the .ipynb entry must be checked before the
+    # JSON magic-byte branch below. An .ipynb file IS valid JSON (a notebook
+    # is a JSON array of cells), so "first byte is { or [" would otherwise
+    # misclassify it as JSON. The IPYNBExtractor produces proper cells/code.
+    if ext in EXTENSION_FORMATS:
+        return EXTENSION_FORMATS[ext]
 
     # JSON detection: UTF-8 BOM or first char { or [ (no extension case)
     if header.startswith(b"\xef\xbb\xbf"):
@@ -160,12 +187,11 @@ def detect_format(path: Path | str) -> tuple[FormatType, float]:
         logger.warning(f"HTML detection failed: {e}")
 
     # Extension-based HTML fallback
-    ext = path.suffix.lower()
-    if ext in (".html", ".htm"):
+    if ext in HTML_EXTENSIONS:
         return (FormatType.HTML, 0.5)
 
     # Image format detection
-    if ext in (".png", ".jpg", ".jpeg", ".tiff", ".bmp"):
+    if ext in IMAGE_EXTENSIONS:
         return (FormatType.IMAGE, 1.0)
 
     # WAV audio detection: RIFF header + WAVE form type at bytes 8-11
