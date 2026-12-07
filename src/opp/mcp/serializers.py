@@ -166,8 +166,13 @@ class ExtractionResultSerializer:
                 ),
             }
 
+            # Issue #173: a failed extraction must never be reported as a
+            # success. ``errors`` is the failure signal used by the CLI.
+            # UNKNOWN 输入无 errors，与 CLI（exit 0 + warnings）保持一致；strict 语义见 issue #175
+            success = not result.errors
+
             return {
-                "success": True,
+                "success": success,
                 **data,
             }
 
