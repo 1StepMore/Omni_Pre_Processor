@@ -224,3 +224,19 @@ def sample_files_error(tmp_path: Path) -> Generator[Path, None, None]:
     doc_prot.save(str(sample_dir / "password.docx"))
 
     yield sample_dir
+
+
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def _isolate_opp_cache(tmp_path_factory, monkeypatch):
+    """Give every test its own OPP content cache.
+
+    ``src/opp/utils/cache.py`` writes to ``~/.omni_cache/opp`` unless
+    OMNI_CACHE_DIR is set. Sharing the developer's real cache makes a test pass
+    when a hit returns a previously extracted document instead of extracting,
+    which is exactly how a broken extractor can stay green. Tests that assert on
+    cache behaviour set OMNI_CACHE_DIR themselves and still win.
+    """
+    monkeypatch.setenv("OMNI_CACHE_DIR", str(tmp_path_factory.mktemp("omni_cache")))
