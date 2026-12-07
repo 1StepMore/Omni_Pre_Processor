@@ -23,24 +23,28 @@
 
 - **条款**：`success = not errors`。失败必须 `success: false`，不许「`success: true` + errors 里写失败」。
 - **为什么**：#173 之前 MCP 序列化器恒返回 true，坏结果静默流进 OL/ORF。
-- **代码**：`src/opp/mcp/serializers.py`、`src/opp/mcp/batch_extract.py`。
-- **测试**：同 R2（回退源码 5 failed）。
+- **代码**：`src/opp/mcp/serializers.py`、`src/opp/mcp/tools/batch_extract.py`。
+- **测试**：`tests/mcp/test_issue173_success_semantics.py`（回退源码 5 failed）。
 
 ### R4 `.tsv` 是制表符分隔（H2）
 
 - **条款**：`.tsv` 一律按 `\t` 解析，不用「≥2 个 tab 才算 tsv」的启发式。
 - **为什么**：合法的两列 TSV 会被读成单列，字段错位不报错（#174 附带修）。
+- **代码**：`src/opp/extractors/csv.py`（`if input_path.suffix.lower() == ".tsv"` 分支直接定分隔符）。
+- **测试**：`tests/test_csv_extractor.py`。
 
 ### R5 缓存键包含影响产物的全部配置（H3）
 
 - **条款**：缓存键 = 文件内容 + 解析参数；换任何影响结果的参数都必须 miss。
 - **代码**：`src/opp/utils/cache.py`。
-- **测试**：缓存相关用例必须用独立 `OMNI_CACHE_DIR`（已由 conftest autouse fixture 保证）。
+- **测试**：`tests/test_opp_cache.py`；隔离由 `tests/conftest.py` 的 autouse fixture 保证（缓存相关用例必须用独立 `OMNI_CACHE_DIR`）。
 
 ### R6 错误信息必须能指导下一步动作（H2）
 
 - **条款**：失败文案要么说清「换个格式」，要么说清「哪个文件、哪一步」；禁止只回 `Unknown format`。
 - **为什么**：agent 是消费者，它只读错误串来决策。
+- **代码**：`src/opp/mcp/_errors.py`、`src/opp/mcp/tools/detect_format.py`。
+- **测试**：`tests/mcp/test_allowed_extensions_contract.py`。
 
 ## 明确不做
 
