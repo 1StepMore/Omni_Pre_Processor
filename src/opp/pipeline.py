@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
 
-from opp.detector import detect_format, FormatType
+from opp.detector import detect_format, FormatType, UNSUPPORTED_EXTENSIONS
 from opp.error_handler import ErrorHandler, ErrorContext
 from opp.extractors import DOCXExtractor, PPTXExtractor, XLSXExtractor, CSVExtractor, JSONExtractor, XMLExtractor, HTMLExtractor, EPUBExtractor, EmailExtractor, ImageOCRExtractor, AudioExtractor, VideoExtractor, IPYNBExtractor, YouTubeExtractor
 from opp.extractors.pdf2html import PDF2HTMLExtractor
@@ -257,6 +257,29 @@ class OPPPipeline:
 
         # Step 2: If unknown format, add warning and return early
         if fmt == FormatType.UNKNOWN:
+            # Issue #174: an extension the detector deliberately refuses must
+            # fail with an actionable hint, not a generic "Unknown format".
+            unsupported_hint = UNSUPPORTED_EXTENSIONS.get(file_path.suffix.lower())
+            if unsupported_hint is not None:
+                error_msg = f"{unsupported_hint}: {file_path}"
+                self.error_handler.add_error(
+                    ErrorContext(
+                        file_path=str(file_path),
+                        error_type="UnsupportedFormat",
+                        timestamp=datetime.now(),
+                        details=error_msg,
+                    )
+                )
+                duration_ms = (datetime.now() - start_time).total_seconds() * 1000
+                return ProcessingResult(
+                    content="",
+                    format_type=FormatType.UNKNOWN,
+                    images_stored=0,
+                    errors=[error_msg],
+                    warnings=[],
+                    duration_ms=duration_ms,
+                )
+
             warning_msg = f"Unknown format for file: {file_path}"
             self.error_handler.add_warning(
                 ErrorContext(

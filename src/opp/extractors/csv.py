@@ -130,7 +130,14 @@ class CSVExtractor(ExtractorBase):
         with open(input_path, "rb") as f:
             raw_first = f.readline()
         first_line = raw_first.decode("utf-8", errors="replace").strip()
-        detected_sep = self._detect_separator(first_line)
+        # Issue #174: a .tsv is tab-separated by definition. Do not rely on
+        # _detect_separator's ">= 2 tabs" heuristic — a perfectly valid
+        # two-column TSV has exactly one tab per row and would be read as a
+        # single column.
+        if input_path.suffix.lower() == ".tsv":
+            detected_sep = "\t"
+        else:
+            detected_sep = self._detect_separator(first_line)
         header = self._detect_header(input_path)
 
         if detected_sep:
