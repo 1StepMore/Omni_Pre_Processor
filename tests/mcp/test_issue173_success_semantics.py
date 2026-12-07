@@ -65,19 +65,36 @@ def _unknown_file(tmp_path: Path) -> Path:
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "builder",
-    [_broken_docx, _unsupported_odt, _unknown_file],
-    ids=["broken-docx", "unsupported-format", "unknown-format"],
+    [_broken_docx, _unsupported_odt],
+    ids=["broken-docx", "unsupported-format"],
 )
 async def test_extract_document_does_not_report_failure_as_success(
     setup_server, tmp_path: Path, builder
 ):
-    """Every non-extractable input must come back as ``success: false``."""
+    """A real extraction failure must come back as ``success: false``."""
     source = builder(tmp_path)
 
     result = await opp_server.extract_document(str(source), output_formats=["md"])
 
     assert result["success"] is False, (
         f"{source.name} could not be extracted but MCP reported success: {result!r}"
+    )
+
+
+@pytest.mark.asyncio
+async def test_unknown_format_reports_success_with_warnings(setup_server, tmp_path: Path):
+    """UNKNOWN carries no errors, so ``success`` stays true like the CLI.
+
+    The CLI exits 0 and prints a warning for an undetectable format; MCP must
+    not be stricter than the CLI. See #175.
+    """
+    source = _unknown_file(tmp_path)
+
+    result = await opp_server.extract_document(str(source), output_formats=["md"])
+
+    assert result["success"] is True  # 与 CLI 一致；见 #175
+    assert result["content"]["warnings"], (
+        "the UNKNOWN warning must stay readable in warnings[]"
     )
 
 
@@ -105,12 +122,15 @@ async def test_batch_extract_counts_only_successful_entries(setup_server, tmp_pa
     )
 
     body = result["content"]
-    assert body["successful"] == 1
-    assert body["failed"] == 3
+    # UNKNOWN has no errors and matches CLI exit 0 + warning, so it counts as
+    # successful here; see #175.
+    assert body["successful"] == 2
+    assert body["failed"] == 2
 
     entries = {entry["file_path"]: entry for entry in body["results"]}
     assert entries[good]["success"] is True
     assert entries[broken]["success"] is False
     assert entries[unsupported]["success"] is False
-    assert entries[unknown]["success"] is False
+    assert entries[unknown]["success"] is True
+    assert entries[unknown]["warnings"]
     assert entries[broken]["errors"]
