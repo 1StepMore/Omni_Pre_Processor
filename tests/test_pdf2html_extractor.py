@@ -420,10 +420,16 @@ def test_pdf2html_image_fallback_bottom_left(tmp_path: Path):
 
 def test_pdf_e2e_pixel_level_image_match(tmp_path: Path):
     """OPP#28: Rendered output PDF has image at correct position."""
-    weasyprint = pytest.importorskip("weasyprint")
     import fitz
-    from weasyprint import HTML
     from opp.extractors.pdf2html import PDF2HTMLExtractor
+
+    # 显式跳过而非 importorskip（OPP#183）：weasyprint 缺失有两种原因——
+    # 包未安装、或系统库 libpango 缺失（import 时 dlopen 抛 OSError）。
+    # 两种都要带着明确原因跳过，不许无声跳过。
+    try:
+        from weasyprint import HTML
+    except (ImportError, OSError) as exc:
+        pytest.skip(f"weasyprint 未安装 或 系统库(libpango)缺失: {exc}")
 
     doc = fitz.open()
     page = doc.new_page(width=595, height=842)
