@@ -58,6 +58,13 @@ def create_parser() -> argparse.ArgumentParser:
   opp --target-format xlf --source-lang en --target-lang fr file.epub  Generate XLIFF
   opp --ocr-engine tesseract --ocr-lang eng file.png  OCR with Tesseract (English)
   opp --ocr-engine rapidocr file.jpg     OCR with RapidOCR
+
+Action subcommands (sugar for the flags below — the flags still work):
+  opp extract <files>                    = opp <files>            (explicit default)
+  opp detect <files>                     = opp --detect-format <files>
+  opp validate <xliff>                   = opp --validate-xliff <xliff>
+  opp capabilities                       = opp --capabilities
+  opp clear-cache                        = opp --clear-cache
         """
     )
 
@@ -322,7 +329,31 @@ def _print_warnings_to_stderr(stats: dict) -> None:
         )
 
 
+#: Action subcommands — thin sugar over the existing flags.
+#:
+#: The flags themselves stay, and stay listed in ``--help``
+#: (``tests/test_cli_smoke.py::test_help_mentions_every_doc_flag`` pins that,
+#: so an agent reading ``opp --help`` still sees every capability). What the
+#: subcommands fix is a different problem: four *different actions* —
+#: extract / detect / validate / capabilities — all live behind one command,
+#: so choosing the right one means picking the right combination of 28 flags.
+#: Naming the action makes that choice unambiguous.
+#:
+#: ``opp extract`` is the explicit spelling of the default behaviour; it is
+#: accepted so callers can be explicit, but changes nothing.
+_ACTION_SUBCOMMANDS: dict[str, tuple[str, ...]] = {
+    "extract": (),
+    "detect": ("--detect-format",),
+    "validate": ("--validate-xliff",),
+    "capabilities": ("--capabilities",),
+    "clear-cache": ("--clear-cache",),
+}
+
+
 def main(argv: list[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] in _ACTION_SUBCOMMANDS:
+        argv = [*_ACTION_SUBCOMMANDS[argv[0]], *argv[1:]]
     parser = create_parser()
     args = parser.parse_args(argv)
 
