@@ -4,18 +4,35 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from datetime import datetime
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from opp.detector import detect_format, FormatType, UNSUPPORTED_EXTENSIONS
 from opp.error_handler import ErrorHandler, ErrorContext
-from opp.extractors import DOCXExtractor, PPTXExtractor, XLSXExtractor, CSVExtractor, JSONExtractor, XMLExtractor, HTMLExtractor, EPUBExtractor, EmailExtractor, ImageOCRExtractor, AudioExtractor, VideoExtractor, IPYNBExtractor, YouTubeExtractor
-from opp.extractors.pdf2html import PDF2HTMLExtractor
 from opp.extractors.base import ExtractorBase
-from opp.extractors.email import AttachmentHandler
-from opp.markdown import MarkdownGenerator
 from opp.resource_manager import ResourceManager
-from opp.xliff import XLIFFFileGenerator
 from opp.utils.dataclasses import ExtractionResult
 from opp.utils.images_json import generate_images_json
+
+if TYPE_CHECKING:  # OPP#188: 只给 mypy/IDE 看；真身在使用点内部导入
+    # 冗余别名 = 显式 re-export，ruff F401 不会误报未使用。
+    from opp.extractors.audio import AudioExtractor as AudioExtractor
+    from opp.extractors.csv import CSVExtractor as CSVExtractor
+    from opp.extractors.docx import DOCXExtractor as DOCXExtractor
+    from opp.extractors.email import AttachmentHandler as AttachmentHandler
+    from opp.extractors.email import EmailExtractor as EmailExtractor
+    from opp.extractors.epub import EPUBExtractor as EPUBExtractor
+    from opp.extractors.html import HTMLExtractor as HTMLExtractor
+    from opp.extractors.image_ocr import ImageOCRExtractor as ImageOCRExtractor
+    from opp.extractors.ipynb import IPYNBExtractor as IPYNBExtractor
+    from opp.extractors.json import JSONExtractor as JSONExtractor
+    from opp.extractors.pdf2html import PDF2HTMLExtractor as PDF2HTMLExtractor
+    from opp.extractors.pptx import PPTXExtractor as PPTXExtractor
+    from opp.extractors.video import VideoExtractor as VideoExtractor
+    from opp.extractors.xlsx import XLSXExtractor as XLSXExtractor
+    from opp.extractors.xml import XMLExtractor as XMLExtractor
+    from opp.extractors.youtube import YouTubeExtractor as YouTubeExtractor
+    from opp.markdown import MarkdownGenerator as MarkdownGenerator
+    from opp.xliff import XLIFFFileGenerator as XLIFFFileGenerator
 
 
 # Pinned by the T2 regression scenario + OPP tests + suite W3.2; the CLI
@@ -66,7 +83,37 @@ class OPPPipeline:
         self.error_handler = ErrorHandler()
         self.max_file_size_mb = max_file_size_mb
         self.logger = logging.getLogger(__name__)
-        self.extractors: dict[FormatType, ExtractorBase] = {
+        self.extractors: dict[FormatType, ExtractorBase] = self._build_extractors()
+        from opp.markdown import MarkdownGenerator
+
+        self.markdown_generator = MarkdownGenerator()
+
+    def _build_extractors(self) -> dict[FormatType, ExtractorBase]:
+        """Instantiate the extractor for every supported format.
+
+        OPP#188: the imports live here instead of at module level so that
+        ``import opp.cli`` stays cheap; pandas/openpyxl/pptx/docx are only
+        loaded once a pipeline is actually constructed.
+        """
+        from opp.extractors import (
+            AudioExtractor,
+            CSVExtractor,
+            DOCXExtractor,
+            EPUBExtractor,
+            EmailExtractor,
+            HTMLExtractor,
+            IPYNBExtractor,
+            ImageOCRExtractor,
+            JSONExtractor,
+            PPTXExtractor,
+            VideoExtractor,
+            XLSXExtractor,
+            XMLExtractor,
+            YouTubeExtractor,
+        )
+        from opp.extractors.pdf2html import PDF2HTMLExtractor
+
+        return {
             FormatType.DOCX: DOCXExtractor(),
             FormatType.PPTX: PPTXExtractor(),
             FormatType.PDF: PDF2HTMLExtractor(),
@@ -83,7 +130,6 @@ class OPPPipeline:
             FormatType.IPYNB: IPYNBExtractor(),
             FormatType.YOUTUBE: YouTubeExtractor(),
         }
-        self.markdown_generator = MarkdownGenerator()
 
     def generate_markdown(
         self,
@@ -149,6 +195,8 @@ class OPPPipeline:
                 )
             )
             raise ValueError(error_msg)
+
+        from opp.xliff import XLIFFFileGenerator
 
         generator = XLIFFFileGenerator.from_extraction_result(
             result, source_lang, target_lang, request_id=request_id
@@ -421,6 +469,8 @@ class OPPPipeline:
         # Process email attachments recursively
         attachment_results: list[ProcessingResult] = []
         if fmt == FormatType.EMAIL and result.attachments:
+            from opp.extractors.email import AttachmentHandler
+
             att_handler = AttachmentHandler(self, max_depth=3)
             for att in result.attachments:
                 att_result = att_handler.process_attachment(att)
