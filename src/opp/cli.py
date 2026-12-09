@@ -357,6 +357,25 @@ def main(argv: list[str] | None = None) -> int:
     parser = create_parser()
     args = parser.parse_args(argv)
 
+    # Issue #190: `opp` with no input files and no action flag used to run
+    # zero files and return 1 with completely empty stdout/stderr. Treat it
+    # as a usage error (argparse's rc=2 convention) and say what is missing.
+    # ``--json`` already emits a machine-readable OPP_NO_INPUT envelope with
+    # exit 1 (pinned by tests/test_issue82_error_codes.py); keep that contract
+    # intact - the silent-failure defect only affects the plain, non-JSON call.
+    if not args.files and not args.json and not (
+        args.capabilities
+        or args.detect_format
+        or args.validate_xliff
+        or args.clear_cache
+    ):
+        parser.print_usage(sys.stderr)
+        print(
+            "opp: error: no input files and no action flag given; see opp --help",
+            file=sys.stderr,
+        )
+        return 2
+
     # Load .env early so env vars are available for config, LLM auth, etc.
     if args.load_dotenv or os.environ.get("OPP_AUTOLOAD_DOTENV") == "1":
         _load_env_for_opp()
@@ -492,6 +511,40 @@ def main(argv: list[str] | None = None) -> int:
                 ensure_ascii=False,
             ))
         return 1
+
+    # Issue #191: a bare extraction with no --target-format used to exit 0
+    # with empty stdout/stderr and zero content output (only side artifacts
+    # such as the manifest). Fail with an actionable message instead. The
+    # detect/report/batch/resource-dir modes keep their pinned legacy
+    # behaviour (they are not plain content extraction).
+    if (
+        args.target_format is None
+        and not (args.detect_format or args.report or args.batch or args.resource_dir)
+    ):
+        msg = "--target-format is required when extracting content"
+        if args.json:
+            print(json.dumps(
+                _error_payload("OPP_INVALID_ARGS", msg),
+                ensure_ascii=False,
+            ))
+            return 2
+        print(f"opp: error: {msg}", file=sys.stderr)
+        return 2
+
+    # Issue #191: -o names the extracted content file for a single-file run
+    # that produces exactly one content artifact. With multiple files, or
+    # with `both` (two artifacts), the meaning is ambiguous, so keep the old
+    # naming rules. Caching is keyed on the default <stem>.xlf path, so opt
+    # out when -o redirects the output.
+    args.content_output = (
+        args.output
+        if args.output is not None
+        and len(all_files) == 1
+        and args.target_format in ("md", "xlf", "html")
+        else None
+    )
+    if args.content_output is not None:
+        args.no_cache = True
 
     if len(all_files) > 1 and not args.output_dir:
         args.output_dir = args.files[0].parent / f"{args.files[0].name}_converted"

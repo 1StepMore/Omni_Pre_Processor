@@ -206,14 +206,33 @@ def process_single_file(
             get_logger().error(f"No extraction result for {file_path}")
             return False
 
-        output_dir = args.output_dir if args.output_dir else file_path.parent
+        # Issue #191: -o (single file, single content artifact) redirects the
+        # main output file; auxiliary artifacts keep the same base name in the
+        # same directory. Multi-file/batch runs never set content_output.
+        output_override = getattr(args, "content_output", None)
+        if output_override is not None:
+            output_override = Path(output_override)
+            output_dir = output_override.parent
+            base_name = output_override.stem
+        else:
+            output_dir = args.output_dir if args.output_dir else file_path.parent
+            base_name = file_path.stem
         output_dir.mkdir(parents=True, exist_ok=True)
-        base_name = file_path.stem
+
+        md_path = output_dir / f"{base_name}.md"
+        xliff_path = output_dir / f"{base_name}.xlf"
+        html_out_path = output_dir / f"{base_name}.html"
+        if output_override is not None:
+            if args.target_format == "md":
+                md_path = output_override
+            elif args.target_format == "xlf":
+                xliff_path = output_override
+            elif args.target_format == "html":
+                html_out_path = output_override
 
         style_mapping = json.loads(args.style_map) if args.style_map else None
 
         if args.target_format in ("md", "both"):
-            md_path = output_dir / f"{base_name}.md"
             pipeline.generate_markdown(
                 proc_result.extraction_result, md_path, proc_result.attachment_results,
                 style_mapping=style_mapping, embed_images=not args.no_embed_images,
@@ -222,7 +241,6 @@ def process_single_file(
             get_logger().info(f"Generated: {md_path}")
 
         if args.target_format in ("xlf", "both"):
-            xliff_path = output_dir / f"{base_name}.xlf"
             pipeline.generate_xliff(
                 proc_result.extraction_result,
                 xliff_path,
@@ -234,7 +252,6 @@ def process_single_file(
             get_logger().info(f"Generated: {xliff_path}")
 
         if args.target_format in ("html", "both"):
-            html_out_path = output_dir / f"{base_name}.html"
             if proc_result.extraction_result and proc_result.extraction_result.skeleton_html:
                 html_out_path.write_text(
                     proc_result.extraction_result.skeleton_html, encoding="utf-8"
@@ -280,9 +297,6 @@ def process_single_file(
             else:
                 outputs["terms_json"] = str(terms_json_path.resolve())
                 get_logger().info(f"Generated: {terms_json_path}")
-
-        md_path = output_dir / f"{base_name}.md"
-        xliff_path = output_dir / f"{base_name}.xlf"
 
         try:
             file_size = file_path.stat().st_size
@@ -355,7 +369,6 @@ def process_single_file(
             output_dir
         )
         if skeleton_path:
-            get_logger().info(f"Skeleton saved: {skeleton_path}")
             # Align skeleton data-trans-unit-id with XLIFF trans-unit ids.
             # OPP XLIFF generator and skeleton builder iterate the same paragraph
             # list in different orders, so the IDs in the skeleton don't match the

@@ -159,9 +159,17 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
                     ],
                     "description": "Output formats; default is ['md'].",
                 },
-                "source_lang": {"type": "string", "default": "zh"},
-                "target_lang": {"type": "string", "default": "en"},
-                "auth_token": {"type": "string"},
+                "source_lang": {
+                    "type": "string",
+                    "default": "zh",
+                    "description": "Source language code recorded in generated XLIFF; default is 'zh'. Only relevant when output_formats includes 'xlf'.",
+                },
+                "target_lang": {
+                    "type": "string",
+                    "default": "en",
+                    "description": "Target language code recorded in generated XLIFF; default is 'en'. Only relevant when output_formats includes 'xlf'.",
+                },
+                "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
             },
             "required": ["file_paths"],
         },
@@ -176,7 +184,7 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "file_path": {"type": "string", "description": "Absolute path to the file to inspect."},
-                "auth_token": {"type": "string"},
+                "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
             },
             "required": ["file_path"],
         },
@@ -190,11 +198,22 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "file_path": {"type": "string"},
-                "source_lang": {"type": "string", "default": "zh"},
-                "target_lang": {"type": "string", "default": "en"},
-                "output_path": {"type": "string", "description": "Optional output XLIFF path."},
-                "auth_token": {"type": "string"},
+                "file_path": {
+                    "type": "string",
+                    "description": "Absolute path to the source document to convert to XLIFF.",
+                },
+                "source_lang": {
+                    "type": "string",
+                    "default": "zh",
+                    "description": "Source language code recorded in the XLIFF; default is 'zh'.",
+                },
+                "target_lang": {
+                    "type": "string",
+                    "default": "en",
+                    "description": "Target language code recorded in the XLIFF; default is 'en'.",
+                },
+                "output_path": {"type": "string", "description": "Optional output XLIFF path; defaults to '<input_stem>_generated.xlf' next to the input file."},
+                "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
             },
             "required": ["file_path"],
         },
@@ -205,15 +224,25 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "file_path": {"type": "string"},
-                "output_path": {"type": "string"},
+                "file_path": {
+                    "type": "string",
+                    "description": "Absolute path to the source document to convert to Markdown.",
+                },
+                "output_path": {
+                    "type": "string",
+                    "description": "Optional path for the generated Markdown file; defaults to '<input_stem>_generated.md' next to the input file.",
+                },
                 "style_mapping": {
                     "type": "object",
                     "additionalProperties": {"type": "integer"},
                     "description": "Optional mapping from style name to heading level.",
                 },
-                "embed_images": {"type": "boolean", "default": True},
-                "auth_token": {"type": "string"},
+                "embed_images": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": "When true (default), embed images as base64 data URIs in the Markdown; when false, write them as separate image files.",
+                },
+                "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
             },
             "required": ["file_path"],
         },
@@ -227,10 +256,20 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "file_path": {"type": "string"},
-                "base_name": {"type": "string", "default": "document"},
-                "output_dir": {"type": "string"},
-                "auth_token": {"type": "string"},
+                "file_path": {
+                    "type": "string",
+                    "description": "Absolute path to the source DOCX/PPTX document to extract the skeleton from.",
+                },
+                "base_name": {
+                    "type": "string",
+                    "default": "document",
+                    "description": "Base name for the skeleton ZIP (default 'document'); the file is written as '<base_name>.skeleton.zip'.",
+                },
+                "output_dir": {
+                    "type": "string",
+                    "description": "Directory to write the skeleton ZIP into; defaults to the input file's directory.",
+                },
+                "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
             },
             "required": ["file_path"],
         },
@@ -241,7 +280,7 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
         "inputSchema": {
             "type": "object",
             "properties": {
-                "auth_token": {"type": "string"},
+                "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
             },
         },
     },
@@ -267,7 +306,7 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
                     "type": "string",
                     "description": "Alias for file_path (pipeline/ORF naming). Provide only one of file_path / xliff_path.",
                 },
-                "auth_token": {"type": "string"},
+                "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
             },
         },
     },
@@ -281,7 +320,7 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
          "inputSchema": {
              "type": "object",
              "properties": {
-                 "auth_token": {"type": "string"},
+                 "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
              },
          },
      },
