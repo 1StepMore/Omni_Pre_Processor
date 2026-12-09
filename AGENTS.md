@@ -40,6 +40,24 @@ opp-mcp-server     # or: python -m opp.mcp.server
 make test           # runs uv run pytest tests/ -v
 ```
 
+## 凭据与失败怎么读（无 key / 401 / 429 / 超时 / 缺参数）
+
+**提取本身不需要凭据。** 干净房间（空 `HOME` + 无任何 key）实测：`opp x.docx --target-format md` → rc=0，
+1526B markdown + `_manifest.json` / `skeleton.zip` / `_terms.json` 全部产出。
+
+| 症状 | 意思 | 怎么办 |
+|:--|:--|:--|
+| rc=**2** + `usage: opp ...` | 参数不对 / 缺必填 | 看那行 usage；`--target-format` 在提取内容时是必填（`--report` 也一样） |
+| rc=**2** + `Error: --validate-xliff requires --xliff-content or --xliff-file` | 缺 XLIFF 入参 | 二选一传进去 |
+| rc=**0** 且两个流都空 | 成功，默认静默（#146） | 要路径就加 `--print-paths` |
+| 成功但只有 `opp_report_<ts>.txt` | 只跑了报告模式 | 提取要带 `--target-format` |
+| HTTP `401` / `invalid api key` | 只有用到 LLM 的子功能才会撞（如 `--validate-xliff` 的语义校验） | 换 key，别重试同一把 |
+| `429` / `rate limit` | 同上，链内退避后仍失败 | 等 ~60s，或换模型 |
+| 连接超时 / refused | 端点不可达 | 查 `base_url`：`127.0.0.1` 指本机，不是容器外 |
+| `pandoc missing` / 格式不支持 | 环境缺依赖 | 装 pandoc（PDF→HTML、部分输出格式需要） |
+
+排障顺序：先看 rc（2=你传错了，1=环境/数据坏了，0=成功），再看 `--print-paths` 给出的产物路径是否真的存在。
+
 ## Non-negotiable invariants / taboos
 
 - **MCP path security is fail-closed.** `OPP_MCP_ALLOWED_DIRS` is
