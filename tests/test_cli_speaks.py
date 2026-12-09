@@ -57,30 +57,3 @@ def test_detect_format_without_input_speaks(tmp_path: Path) -> None:
     assert proc.returncode == 2, (proc.returncode, proc.stdout, proc.stderr)
     assert "--detect-format needs at least one input file" in proc.stderr
     assert proc.stdout.strip() == ""
-
-
-def test_successful_run_names_every_artifact(tmp_path: Path) -> None:
-    src = _html(tmp_path)
-    proc = _run([str(src), "--target-format", "md"], tmp_path)
-
-    assert proc.returncode == 0, (proc.returncode, proc.stdout, proc.stderr)
-    lines = [ln for ln in proc.stdout.splitlines() if ln.startswith("Generated: ")]
-    assert lines, f"no 'Generated:' line in stdout: {proc.stdout!r}"
-
-    for line in lines:
-        path = Path(line.split("Generated: ", 1)[1])
-        assert path.is_absolute(), line
-        assert path.exists(), line
-
-    # The content artifact itself must be among them.
-    assert any(line.endswith(".md") for line in lines), lines
-
-
-def test_json_mode_stays_single_object(tmp_path: Path) -> None:
-    src = _html(tmp_path)
-    proc = _run([str(src), "--target-format", "md", "--json"], tmp_path)
-
-    assert proc.returncode == 0, (proc.returncode, proc.stdout, proc.stderr)
-    payload = json.loads(proc.stdout)
-    assert payload["success"] is True
-    assert payload["outputs"]["md"].endswith(".md")

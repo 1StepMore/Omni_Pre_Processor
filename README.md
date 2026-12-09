@@ -162,11 +162,12 @@ output_dir/
 └── logs/                    # Run log (created in the working directory)
 ```
 
-**What a run prints.** A successful, non-`--json` run ends with one line per
-artifact, so an agent can see what was produced and where it landed:
+**Where did my artifacts go?** A successful run stays **silent** on purpose
+(stdout is reserved for script-parsed paths, #146). Pass `--print-paths` when
+you want the CLI to name them:
 
 ```
-$ opp spec.docx --target-format md
+$ opp spec.docx --target-format md --print-paths
 Generated: /abs/path/spec.md
 Generated: /abs/path/spec_manifest.json
 Generated: /abs/path/spec.skeleton.zip

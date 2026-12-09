@@ -247,6 +247,14 @@ Action subcommands (sugar for the flags below — the flags still work):
     )
 
     parser.add_argument(
+        "--print-paths",
+        dest="print_paths",
+        action="store_true",
+        help="Print one 'Generated: <abs path>' line per artifact. Off by default: "
+             "a successful run stays silent so scripts can parse stdout (#146)."
+    )
+
+    parser.add_argument(
         "--xliff-content",
         type=str,
         default=None,
@@ -576,7 +584,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.json:
         print(json.dumps(_build_json_payload(stats), ensure_ascii=False))
-    else:
+    elif getattr(args, "print_paths", False):
+        # Opt-in (#146 keeps a healthy run silent by default so stdout stays
+        # parseable); agents pass --print-paths to learn where artifacts landed.
         _print_generated(stats)
 
     return 0 if stats["errors"] == 0 else 1
