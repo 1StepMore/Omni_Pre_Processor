@@ -157,8 +157,24 @@ output_dir/
 ├── document.md              # Extracted Markdown
 ├── document.xlf             # Extracted XLIFF (translation-ready)
 ├── document_manifest.json   # Metadata about source and extraction
-└── document.skeleton.zip    # Original DOCX/PPTX ZIP (for backfill)
+├── document.skeleton.zip    # Original DOCX/PPTX ZIP (for backfill)
+├── document_images/         # Extracted images (when the source has any)
+└── logs/                    # Run log (created in the working directory)
 ```
+
+**What a run prints.** A successful, non-`--json` run ends with one line per
+artifact, so an agent can see what was produced and where it landed:
+
+```
+$ opp spec.docx --target-format md
+Generated: /abs/path/spec.md
+Generated: /abs/path/spec_manifest.json
+Generated: /abs/path/spec.skeleton.zip
+```
+
+`--json` keeps stdout to a single JSON object (`outputs` carries the same
+paths); `-o <path>` names the content file for a single-file run, and
+`--output-dir <dir>` moves every artifact into `<dir>`.
 
 #### manifest.json
 

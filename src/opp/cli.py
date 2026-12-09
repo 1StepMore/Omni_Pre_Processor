@@ -363,9 +363,19 @@ def main(argv: list[str] | None = None) -> int:
     # ``--json`` already emits a machine-readable OPP_NO_INPUT envelope with
     # exit 1 (pinned by tests/test_issue82_error_codes.py); keep that contract
     # intact - the silent-failure defect only affects the plain, non-JSON call.
+    if args.detect_format and not args.files:
+        # --detect-format is meaningless without an input and used to exit 1
+        # with completely empty stdout/stderr (measured 0.2s, #190 family).
+        msg = "--detect-format needs at least one input file"
+        if args.json:
+            print(json.dumps(_error_payload("OPP_NO_INPUT", msg), ensure_ascii=False))
+            return 1
+        parser.print_usage(sys.stderr)
+        print(f"opp: error: {msg}; see opp --help", file=sys.stderr)
+        return 2
+
     if not args.files and not args.json and not (
         args.capabilities
-        or args.detect_format
         or args.validate_xliff
         or args.clear_cache
     ):
@@ -566,8 +576,44 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.json:
         print(json.dumps(_build_json_payload(stats), ensure_ascii=False))
+    else:
+        _print_generated(stats)
 
     return 0 if stats["errors"] == 0 else 1
+
+
+def _print_generated(stats: dict) -> None:
+    """Print one ``Generated: <abs path>`` line per artifact (#190, second half).
+
+    A successful run used to be completely silent: ``rc=0`` with empty stdout
+    and stderr, so an agent could not tell whether anything was produced or
+    where it landed.  Only paths that exist are printed, and each is printed
+    once, so the output stays honest when an artifact is legitimately absent.
+    """
+    for result in stats.get("results", []):
+        if not result.get("success", True):
+            continue
+        outputs = result.get("outputs") or {}
+        # An absolute artifact (manifest / skeleton) tells us the output dir,
+        # which relative entries ("path" fields) are resolved against.
+        base = None
+        for value in outputs.values():
+            if isinstance(value, str) and value:
+                base = Path(value).parent
+                break
+        printed: list[Path] = []
+        for value in outputs.values():
+            candidate = None
+            if isinstance(value, str) and value:
+                candidate = Path(value)
+            elif isinstance(value, dict) and value.get("path"):
+                candidate = Path(value["path"])
+                if not candidate.is_absolute() and base is not None:
+                    candidate = base / candidate
+            if candidate is None or candidate in printed or not candidate.exists():
+                continue
+            printed.append(candidate)
+            print(f"Generated: {candidate.resolve()}")
 
 
 def _run_main_with_guard() -> int:
