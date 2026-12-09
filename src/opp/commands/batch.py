@@ -190,18 +190,28 @@ def batch_process(
     if args.report:
         if args.report == "html":
             report = error_handler.generate_html_report(file_count=stats["files_processed"])
+            ext = "html"
         else:
             report = error_handler.generate_text_report(file_count=stats["files_processed"])
+            ext = "txt"
 
-        # Issue #191: -o belongs to the extracted content when it redirected a
-        # single-file output; the report then falls back to its stream sink.
-        if args.output and not getattr(args, "content_output", None):
-            args.output.write_text(report, encoding="utf-8")
-            logger.info(f"Report saved to: {args.output}")
-        else:
-            # Under --json the human report would pollute stdout (T-04).
-            stream = sys.stderr if getattr(args, "json", False) else sys.stdout
-            print("\n" + report, file=stream)
+        # Issue #195: -o names extracted content only. The report always goes
+        # to its own file: an explicit --report-path, or a timestamped file in
+        # the effective output directory (next to the content when -o moved it).
+        report_path = getattr(args, "report_path", None)
+        if report_path is None:
+            report_dir = args.output_dir
+            if report_dir is None and getattr(args, "content_output", None):
+                report_dir = Path(args.content_output).parent
+            if report_dir is None and all_files:
+                report_dir = all_files[0].parent
+            stamp = datetime.now().astimezone().strftime("%Y%m%d_%H%M%S")
+            report_path = (report_dir or Path.cwd()) / f"opp_report_{stamp}.{ext}"
+        report_path = Path(report_path)
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(report, encoding="utf-8")
+        logger.info(f"Report saved to: {report_path}")
+        stats.setdefault("reports", []).append(str(report_path.resolve()))
 
     duration = time.time() - start_time
     stats["duration_seconds"] = duration
