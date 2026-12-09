@@ -157,8 +157,25 @@ output_dir/
 ├── document.md              # Extracted Markdown
 ├── document.xlf             # Extracted XLIFF (translation-ready)
 ├── document_manifest.json   # Metadata about source and extraction
-└── document.skeleton.zip    # Original DOCX/PPTX ZIP (for backfill)
+├── document.skeleton.zip    # Original DOCX/PPTX ZIP (for backfill)
+├── document_images/         # Extracted images (when the source has any)
+└── logs/                    # Run log (created in the working directory)
 ```
+
+**Where did my artifacts go?** A successful run stays **silent** on purpose
+(stdout is reserved for script-parsed paths, #146). Pass `--print-paths` when
+you want the CLI to name them:
+
+```
+$ opp spec.docx --target-format md --print-paths
+Generated: /abs/path/spec.md
+Generated: /abs/path/spec_manifest.json
+Generated: /abs/path/spec.skeleton.zip
+```
+
+`--json` keeps stdout to a single JSON object (`outputs` carries the same
+paths); `-o <path>` names the content file for a single-file run, and
+`--output-dir <dir>` moves every artifact into `<dir>`.
 
 #### manifest.json
 
