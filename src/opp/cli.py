@@ -92,7 +92,18 @@ Action subcommands (sugar for the flags below — the flags still work):
         "--report",
         choices=["html", "text"],
         default=None,
-        help="Generate report in specified format (html or text)"
+        help="Generate a report in the specified format (html or text). The report "
+             "is written to --report-path, or to "
+             "<output-dir>/opp_report_<timestamp>.<ext>; it is never written to "
+             "-o/--output, which only names extracted content."
+    )
+
+    parser.add_argument(
+        "--report-path",
+        type=Path,
+        default=None,
+        help="Destination file for --report. Default: "
+             "<output-dir>/opp_report_<timestamp>.<ext>."
     )
 
     parser.add_argument(
@@ -533,11 +544,17 @@ def main(argv: list[str] | None = None) -> int:
     # Issue #191: a bare extraction with no --target-format used to exit 0
     # with empty stdout/stderr and zero content output (only side artifacts
     # such as the manifest). Fail with an actionable message instead. The
-    # detect/report/batch/resource-dir modes keep their pinned legacy
-    # behaviour (they are not plain content extraction).
+    # detect/batch/resource-dir modes keep their pinned legacy behaviour
+    # (they are not plain content extraction).
+    #
+    # Issue #195: --report used to be in this exemption list, so adding
+    # --report silently skipped extraction (and, with -o, wrote the report
+    # into the file meant for content). A report is an accompaniment to
+    # extraction, not an alternative to it: it no longer changes whether
+    # --target-format is required.
     if (
         args.target_format is None
-        and not (args.detect_format or args.report or args.batch or args.resource_dir)
+        and not (args.detect_format or args.batch or args.resource_dir)
     ):
         msg = "--target-format is required when extracting content"
         if args.json:
@@ -624,6 +641,10 @@ def _print_generated(stats: dict) -> None:
                 continue
             printed.append(candidate)
             print(f"Generated: {candidate.resolve()}")
+    # Reports are not content artifacts, so they are not part of a file's
+    # ``outputs`` record; print them after the extraction receipts.
+    for report in stats.get("reports", []):
+        print(f"Generated: {report}")
 
 
 def _run_main_with_guard() -> int:
