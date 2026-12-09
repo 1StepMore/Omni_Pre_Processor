@@ -193,7 +193,9 @@ def batch_process(
         else:
             report = error_handler.generate_text_report(file_count=stats["files_processed"])
 
-        if args.output:
+        # Issue #191: -o belongs to the extracted content when it redirected a
+        # single-file output; the report then falls back to its stream sink.
+        if args.output and not getattr(args, "content_output", None):
             args.output.write_text(report, encoding="utf-8")
             logger.info(f"Report saved to: {args.output}")
         else:
