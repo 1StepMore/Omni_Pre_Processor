@@ -159,6 +159,10 @@ jobs:
         uses: pypa/gh-action-pypi-publish@release/v1
         with:
           repository-url: https://test.pypi.org/legacy/
+          # Re-running a release (or dispatching the manual PyPI job after a
+          # tag run already pushed to TestPyPI) must not fail on a version
+          # that is already there.
+          skip-existing: true
 
   # =============================================================================
   # JOB 5: Publish to PyPI - Manual trigger only (after TestPyPI verified)
