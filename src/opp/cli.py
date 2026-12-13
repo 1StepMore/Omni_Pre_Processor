@@ -427,7 +427,7 @@ def main(argv: list[str] | None = None) -> int:
         # stays light, like the other action paths.
         from opp.doctor import run_doctor
 
-        return run_doctor()
+        return run_doctor(as_json=args.json)
 
     # Load .env early so env vars are available for config, LLM auth, etc.
     if args.load_dotenv or os.environ.get("OPP_AUTOLOAD_DOTENV") == "1":
