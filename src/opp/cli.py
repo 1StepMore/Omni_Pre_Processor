@@ -65,7 +65,16 @@ Action subcommands (sugar for the flags below — the flags still work):
   opp validate <xliff>                   = opp --validate-xliff <xliff>
   opp capabilities                       = opp --capabilities
   opp clear-cache                        = opp --clear-cache
+  opp doctor                             = opp --doctor   (read-only self-check)
+  opp --version                          print the OPP version and exit
         """
+    )
+
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"opp {__version__}",
+        help="Print the OPP version and exit",
     )
 
     parser.add_argument(
@@ -243,6 +252,12 @@ Action subcommands (sugar for the flags below — the flags still work):
     )
 
     parser.add_argument(
+        "--doctor",
+        action="store_true",
+        help="Run a read-only self-check (python, dependencies, temp dir, config, output engines) and exit"
+    )
+
+    parser.add_argument(
         "--validate-xliff",
         action="store_true",
         help="Validate an XLIFF 1.2 file (schema + trans-unit content rules) and exit. "
@@ -366,6 +381,7 @@ _ACTION_SUBCOMMANDS: dict[str, tuple[str, ...]] = {
     "validate": ("--validate-xliff",),
     "capabilities": ("--capabilities",),
     "clear-cache": ("--clear-cache",),
+    "doctor": ("--doctor",),
 }
 
 
@@ -397,6 +413,7 @@ def main(argv: list[str] | None = None) -> int:
         args.capabilities
         or args.validate_xliff
         or args.clear_cache
+        or args.doctor
     ):
         parser.print_usage(sys.stderr)
         print(
@@ -404,6 +421,13 @@ def main(argv: list[str] | None = None) -> int:
             file=sys.stderr,
         )
         return 2
+
+    if args.doctor:
+        # Read-only self-check (#201): imported lazily so `import opp.cli`
+        # stays light, like the other action paths.
+        from opp.doctor import run_doctor
+
+        return run_doctor()
 
     # Load .env early so env vars are available for config, LLM auth, etc.
     if args.load_dotenv or os.environ.get("OPP_AUTOLOAD_DOTENV") == "1":
