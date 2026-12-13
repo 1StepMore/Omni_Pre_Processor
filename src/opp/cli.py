@@ -45,8 +45,28 @@ from opp.commands.mcp import start_mcp  # noqa: F401
 # ========== CLI app definition ==========
 
 
+class _UsageError(Exception):
+    """argparse-level usage error captured for the ``--json`` envelope.
+
+    Non-JSON mode keeps argparse's exact behaviour (usage text on stderr and
+    ``SystemExit(2)``); under ``--json`` the parser raises this instead so
+    ``main()`` can emit ``OPP_USAGE_ERROR`` on stdout (OPP#206).
+    """
+
+
+class _OPPArgumentParser(argparse.ArgumentParser):
+    """ArgumentParser that can report usage errors as a JSON envelope."""
+
+    json_mode: bool = False
+
+    def error(self, message: str) -> None:  # type: ignore[override]
+        if self.json_mode:
+            raise _UsageError(message)
+        super().error(message)
+
+
 def create_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
+    parser = _OPPArgumentParser(
         prog="opp",
         description="OPP - Omni Pre-Processor. Extract content from DOCX, PPTX, PDF, HTML, and EPUB files.",
         epilog="""Examples:
@@ -319,7 +339,7 @@ def _build_json_payload(stats: dict) -> dict:
     return payload
 
 
-def _error_payload(code: str, message: str) -> dict:
+def _error_payload(code: str, message: str, hint: str | None = None) -> dict:
     """Build the failure envelope emitted on stdout under ``--json``.
 
     Single formatting site for every CLI error envelope so the shape
@@ -327,11 +347,89 @@ def _error_payload(code: str, message: str) -> dict:
     ``message`` must be a fixed, caller-safe string: it must never embed
     ``str(exc)``, filesystem paths, or other implementation detail (issue #82).
     """
+    error: dict = {"code": code, "message": message}
+    if hint:
+        error["hint"] = hint
     return {
         "success": False,
-        "error": {"code": code, "message": message},
+        "error": error,
         "warnings": [],
     }
+
+
+def _emit_cli_error(
+    args: argparse.Namespace,
+    code: str,
+    message: str,
+    exit_code: int,
+    hint: str | None = None,
+) -> int:
+    """Report a CLI error in the mode the caller asked for (OPP#206).
+
+    ``--json`` gets exactly one envelope on stdout; plain mode gets a short
+    line on stderr (never a traceback) and keeps the historical exit codes.
+    """
+    if getattr(args, "json", False):
+        print(json.dumps(_error_payload(code, message, hint=hint), ensure_ascii=False))
+    else:
+        print(f"opp: error: {message}", file=sys.stderr)
+        if hint:
+            print(f"opp: hint: {hint}", file=sys.stderr)
+    return exit_code
+
+
+def _validate_explicit_config(args: argparse.Namespace) -> int | None:
+    """Validate ``--config`` before any work; never fall back silently.
+
+    Returns an exit code when the explicitly requested config cannot be
+    used, ``None`` when it is valid or was not given (OPP#206).
+    """
+    if args.config is None:
+        return None
+    from opp.config import OPPConfigError, validate_config_file
+
+    try:
+        validate_config_file(args.config)
+    except OPPConfigError as exc:
+        hint = (
+            "check the --config path"
+            if exc.code == "OPP_CONFIG_NOT_FOUND"
+            else "fix the YAML or remove --config to use the default lookup"
+        )
+        return _emit_cli_error(args, exc.code, str(exc), 2, hint=hint)
+    return None
+
+
+def _prepare_output_dir(args: argparse.Namespace) -> int | None:
+    """Create ``--output-dir`` or fail with OPP_OUTPUT_UNWRITABLE.
+
+    A directory that can be created is created; one that cannot is a loud
+    error (exit 1), never a bare traceback (OPP#206).
+    """
+    if args.output_dir is None:
+        return None
+    output_dir = Path(args.output_dir)
+    try:
+        output_dir.mkdir(parents=True, exist_ok=True)
+        if not output_dir.is_dir():
+            raise NotADirectoryError(f"not a directory: {output_dir}")
+        probe = output_dir / f".opp_write_probe_{os.getpid()}"
+        try:
+            probe.write_bytes(b"")
+        finally:
+            try:
+                probe.unlink()
+            except OSError:
+                pass
+    except OSError as exc:
+        return _emit_cli_error(
+            args,
+            "OPP_OUTPUT_UNWRITABLE",
+            f"output directory is not writable: {output_dir}",
+            1,
+            hint=f"choose a writable --output-dir ({type(exc).__name__}: {exc})",
+        )
+    return None
 
 
 def _print_warnings_to_stderr(stats: dict) -> None:
@@ -390,7 +488,13 @@ def main(argv: list[str] | None = None) -> int:
     if argv and argv[0] in _ACTION_SUBCOMMANDS:
         argv = [*_ACTION_SUBCOMMANDS[argv[0]], *argv[1:]]
     parser = create_parser()
-    args = parser.parse_args(argv)
+    parser.json_mode = "--json" in argv
+    try:
+        args = parser.parse_args(argv)
+    except _UsageError as exc:
+        print(json.dumps(_error_payload("OPP_USAGE_ERROR", str(exc)), ensure_ascii=False))
+        return 2
+    parser.json_mode = False
 
     # Issue #190: `opp` with no input files and no action flag used to run
     # zero files and return 1 with completely empty stdout/stderr. Treat it
@@ -534,10 +638,13 @@ def main(argv: list[str] | None = None) -> int:
         # 2026-11-06 (ADR 0007 Phase 2B-lite): component-wise containment —
         # the string-prefix test accepted `<allow>-evil` as inside `<allow>`.
         if not any(resolved.is_relative_to(a) for a in allowed_dirs):
-            parser.error(
-                f"Error: --resource-dir '{resolved}' is not within allowed directories. "
+            msg = (
+                f"--resource-dir '{resolved}' is not within allowed directories. "
                 f"Allowed: {', '.join(str(d) for d in allowed_dirs)}"
             )
+            if args.json:
+                return _emit_cli_error(args, "OPP_USAGE_ERROR", msg, 2)
+            parser.error(f"Error: {msg}")
 
     if args.verbose:
         logger.info(f"OPP CLI v{__version__}")
@@ -607,8 +714,26 @@ def main(argv: list[str] | None = None) -> int:
 
     if len(all_files) > 1 and not args.output_dir:
         args.output_dir = args.files[0].parent / f"{args.files[0].name}_converted"
-        args.output_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            args.output_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            return _emit_cli_error(
+                args,
+                "OPP_OUTPUT_UNWRITABLE",
+                f"output directory is not writable: {args.output_dir}",
+                1,
+                hint=f"choose a writable --output-dir ({type(exc).__name__}: {exc})",
+            )
         logger.info(f"Batch output directory: {args.output_dir}")
+
+    # OPP#206: an explicit --config / --output-dir must be used or fail
+    # loudly. Both checks run before the pipeline does any work.
+    config_error = _validate_explicit_config(args)
+    if config_error is not None:
+        return config_error
+    output_error = _prepare_output_dir(args)
+    if output_error is not None:
+        return output_error
 
     pipeline = OPPPipeline(
         resource_storage_dir=args.resource_dir or (Path.cwd() / "resources"),

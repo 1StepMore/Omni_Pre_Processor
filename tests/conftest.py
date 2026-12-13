@@ -240,3 +240,18 @@ def _isolate_opp_cache(tmp_path_factory, monkeypatch):
     cache behaviour set OMNI_CACHE_DIR themselves and still win.
     """
     monkeypatch.setenv("OMNI_CACHE_DIR", str(tmp_path_factory.mktemp("omni_cache")))
+
+
+@pytest.fixture(autouse=True)
+def _isolate_opp_config_singleton():
+    """Keep an explicit ``--config`` from leaking between tests (OPP#206).
+
+    ``load_config()`` now stores the loaded config as the process-wide
+    instance so extractors see the same file the CLI was given. Reset it
+    around every test so one test's config cannot change another's.
+    """
+    from opp.config import OPPConfig
+
+    OPPConfig.reset_instance()
+    yield
+    OPPConfig.reset_instance()

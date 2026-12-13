@@ -6,12 +6,68 @@ from typing import Any
 from opp.logger import logger
 from opp.config.constants import DEFAULT_CONFIG_NAME
 
+#: Top-level keys that identify a YAML file as an OPP config. A file that
+#: carries none of them is not an OPP config (same identity notion as
+#: ``opp doctor``, #203). ``opp_config.yaml`` (legacy) carries ``html``.
+OPP_CONFIG_IDENTITY_KEYS: frozenset[str] = frozenset({"html", "ocr"})
+
+
+class OPPConfigError(Exception):
+    """A config file could not be used (OPP#206).
+
+    ``code`` is the stable CLI error code: ``OPP_CONFIG_NOT_FOUND`` when the
+    path does not exist, ``OPP_CONFIG_INVALID`` when it cannot be parsed or
+    is not an OPP config. Explicitly requested configs must either be used
+    or fail loudly - never silently fall back to the default config.
+    """
+
+    def __init__(self, message: str, code: str = "OPP_CONFIG_INVALID") -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def validate_config_file(config_path: Path) -> dict[str, Any]:
+    """Load and validate an explicitly requested config file.
+
+    Raises :class:`OPPConfigError` with ``OPP_CONFIG_NOT_FOUND`` when the
+    path does not exist and ``OPP_CONFIG_INVALID`` when the YAML cannot be
+    parsed or is not an OPP config (non-mapping / no OPP identity key).
+    """
+    config_path = Path(config_path)
+    if not config_path.exists():
+        raise OPPConfigError(
+            f"config file not found: {config_path}",
+            code="OPP_CONFIG_NOT_FOUND",
+        )
+    try:
+        import yaml
+
+        data = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001 - any unreadable YAML is invalid
+        raise OPPConfigError(
+            f"cannot parse config {config_path}: {type(exc).__name__}: {exc}"
+        ) from exc
+    if not isinstance(data, dict) or not data:
+        raise OPPConfigError(
+            f"config {config_path} must be a non-empty YAML mapping, "
+            f"got {type(data).__name__}"
+        )
+    if not (set(data) & OPP_CONFIG_IDENTITY_KEYS):
+        raise OPPConfigError(
+            f"config {config_path} is missing required key(s): "
+            f"at least one of {', '.join(sorted(OPP_CONFIG_IDENTITY_KEYS))}"
+        )
+    return data
+
 
 class OPPConfig:
     _instance: "OPPConfig | None" = None
     _lock = threading.Lock()
 
     def __init__(self, config_path: Path | None = None):
+        # OPP#206: remember whether the path was explicit. An explicit path
+        # must be used or fail; only a discovered path may fall back.
+        self._explicit_path = config_path is not None
         self.config_path = config_path or self._find_config()
         self._config: dict[str, Any] = {}
         self._load()
@@ -89,6 +145,13 @@ class OPPConfig:
         )
 
     def _load(self):
+        if self._explicit_path:
+            # OPP#206: an explicitly requested config is never replaced by
+            # the default one. validate_config_file raises OPPConfigError
+            # (NOT_FOUND / INVALID) instead of silently degrading.
+            self._config = validate_config_file(self.config_path)
+            return
+
         if not self.config_path.exists():
             self._config = self._default_config()
             return
@@ -112,8 +175,17 @@ class OPPConfig:
 
 
 def load_config(config_path: Path | None = None) -> OPPConfig:
-    OPPConfig.reset_instance()
-    return OPPConfig(config_path)
+    """Load config and make it the process-wide instance.
+
+    Storing the instance matters for ``--config``: ``get_config()`` (used by
+    extractors) must see the SAME file the CLI was given instead of
+    re-discovering a default and silently ignoring the explicit path
+    (OPP#206).
+    """
+    config = OPPConfig(config_path)
+    with OPPConfig._lock:
+        OPPConfig._instance = config
+    return config
 
 
 def get_config() -> OPPConfig:
