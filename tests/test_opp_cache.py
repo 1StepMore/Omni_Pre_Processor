@@ -130,7 +130,7 @@ def test_opp_cache_invalidation_on_config_change(fake_cache_dir, sample_input, t
 
     # First run with config1
     config1 = tmp_path / "config1.yaml"
-    config1.write_text("model: foo\n", encoding="utf-8")
+    config1.write_text("html: simple\nmodel: foo\n", encoding="utf-8")
     out1 = tmp_path / "out1"
     with patch("opp.cli.process_single_file", side_effect=fake_psf), \
          patch("opp.cli.OPPPipeline"):
@@ -139,7 +139,7 @@ def test_opp_cache_invalidation_on_config_change(fake_cache_dir, sample_input, t
 
     # Second run with config2 (different content → different cache key)
     config2 = tmp_path / "config2.yaml"
-    config2.write_text("model: bar\n", encoding="utf-8")
+    config2.write_text("html: simple\nmodel: bar\n", encoding="utf-8")
     out2 = tmp_path / "out2"
     with patch("opp.cli.process_single_file", side_effect=fake_psf), \
          patch("opp.cli.OPPPipeline"):
