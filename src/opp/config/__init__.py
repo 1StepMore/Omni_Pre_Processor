@@ -3,8 +3,8 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from opp.logger import logger
 from opp.config.constants import DEFAULT_CONFIG_NAME
+from opp.logger import logger
 
 #: Top-level keys that identify a YAML file as an OPP config. A file that
 #: carries none of them is not an OPP config (same identity notion as
@@ -43,7 +43,7 @@ def validate_config_file(config_path: Path) -> dict[str, Any]:
         import yaml
 
         data = yaml.safe_load(config_path.read_text(encoding="utf-8"))
-    except Exception as exc:  # noqa: BLE001 - any unreadable YAML is invalid
+    except Exception as exc:  # any unreadable YAML is invalid
         raise OPPConfigError(
             f"cannot parse config {config_path}: {type(exc).__name__}: {exc}"
         ) from exc
@@ -86,11 +86,12 @@ class OPPConfig:
             cls._instance = None
 
     def _find_config(self) -> Path:
-        """Locate the OPP config, with 3-tier fallback.
+        """Locate the OPP config, with 4-tier fallback.
 
         Tier 1: $OPP_CONFIG_PATH (explicit env override)
         Tier 2: config/default.yaml (or .yml) at CWD or repo root
         Tier 3: opp_config.yaml at CWD or repo root (deprecated, warns)
+        Tier 4: the default.yaml shipped inside the package (wheel installs)
 
         Raises FileNotFoundError if no candidate exists.
         """
@@ -139,6 +140,16 @@ class OPPConfig:
                 )
                 return candidate
 
+        # Tier 4 (lowest priority): the default config shipped inside the
+        # package itself. A wheel has no repo root, so the walk above cannot
+        # see the repo-level config/ directory; hatch force-includes a copy at
+        # opp/config/default.yaml (OPP#200). Everything a user provides -
+        # $OPP_CONFIG_PATH, CWD/repo config/default.yaml, legacy
+        # opp_config.yaml - still wins over this built-in copy.
+        packaged = Path(__file__).resolve().parent / "default.yaml"
+        if packaged.exists():
+            return packaged
+
         raise FileNotFoundError(
             "No OPP config found. Set OPP_CONFIG_PATH or place "
             f"{DEFAULT_CONFIG_NAME} in repo root or CWD."
@@ -160,7 +171,7 @@ class OPPConfig:
             import yaml
             with open(self.config_path, "r", encoding="utf-8") as f:
                 self._config = yaml.safe_load(f) or {}
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 - warn and fall back to defaults
             logger.warning(f"Failed to load config from {self.config_path}: {e}")
             self._config = self._default_config()
 

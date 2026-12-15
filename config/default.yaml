@@ -1,8 +1,9 @@
 # OPP Configuration
 # Loaded by src/opp/config/__init__.py in this order:
 #   1. $OPP_CONFIG_PATH (if set and exists)
-#   2. <repo-root>/config/default.yaml  (or .yml)
-#   3. <repo-root>/opp_config.yaml     (deprecated, warns)
+#   2. config/default.yaml (or .yml) under CWD, then the repo root
+#   3. opp_config.yaml                (deprecated, warns)
+#   4. the copy of this file shipped inside the package (wheel installs)
 # If none of the above exist, FileNotFoundError is raised.
 #
 # Extraction modes:

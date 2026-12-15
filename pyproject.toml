@@ -141,9 +141,18 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/opp"]
 
+# OPP#200: the runtime default config lives at the repo root, outside the
+# ``src/opp`` package tree, so hatchling would leave it out of the wheel and a
+# pip-installed ``opp-mcp-server`` could not start outside a checkout. Ship a
+# copy next to the loader; ``_find_config()`` uses it only as the last resort.
+[tool.hatch.build.targets.wheel.force-include]
+"config/default.yaml" = "opp/config/default.yaml"
+
 [tool.hatch.build.targets.sdist]
 include = [
     "src/opp",
+    # Needed so a wheel built FROM the sdist can still force-include it.
+    "config/default.yaml",
 ]
 
 [tool.pytest.ini_options]
