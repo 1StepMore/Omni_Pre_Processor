@@ -125,6 +125,9 @@ print(f"Extracted: {len(result.content)} chars, {result.images_stored} images")
 ### CLI
 
 ```bash
+# Self-check: print supported input/output formats and version
+opp --capabilities    # 自证：打印支持的输入/输出格式与版本
+
 # Extract to Markdown
 opp --target-format=md document.docx
 
