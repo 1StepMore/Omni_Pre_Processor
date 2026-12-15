@@ -8,7 +8,7 @@
 | Document | Lines |
 |---|---:|
 | AGENTS.md | 149 |
-| README.md | 534 |
+| README.md | 537 |
 | docs/API.md | 541 |
 | docs/ARCHITECTURE.md | 266 |
 | docs/TROUBLESHOOTING.md | 282 |
