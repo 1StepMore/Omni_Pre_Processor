@@ -57,3 +57,47 @@ def test_detect_format_without_input_speaks(tmp_path: Path) -> None:
     assert proc.returncode == 2, (proc.returncode, proc.stdout, proc.stderr)
     assert "--detect-format needs at least one input file" in proc.stderr
     assert proc.stdout.strip() == ""
+
+
+def test_output_directory_fails_fast_208(tmp_path: Path) -> None:
+    """#208: -o <existing dir> is a usage error with an actionable hint."""
+    src = _html(tmp_path)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+
+    proc = _run([str(src), "--target-format", "md", "-o", str(out_dir)], tmp_path)
+
+    assert proc.returncode == 2, (proc.returncode, proc.stdout, proc.stderr)
+    assert "must be a file path, not an existing directory" in proc.stderr
+    assert str(out_dir / "report.md") in proc.stderr
+    assert "Is a directory" not in proc.stderr
+
+
+def test_output_directory_json_envelope_208(tmp_path: Path) -> None:
+    """#208: --json reports the directory mistake as a structured error."""
+    src = _html(tmp_path)
+    out_dir = tmp_path / "out"
+    out_dir.mkdir()
+
+    proc = _run(
+        [str(src), "--target-format", "md", "-o", str(out_dir), "--json"],
+        tmp_path,
+    )
+
+    assert proc.returncode == 2, (proc.returncode, proc.stdout, proc.stderr)
+    payload = json.loads(proc.stdout)
+    assert payload["success"] is False
+    assert payload["error"]["code"] == "OPP_INVALID_ARGS"
+    assert str(out_dir) in payload["error"]["message"]
+    assert str(out_dir / "report.md") in payload["error"]["hint"]
+
+
+def test_output_file_path_still_works_208(tmp_path: Path) -> None:
+    """#208 must not change the normal -o <file> behaviour."""
+    src = _html(tmp_path)
+    target = tmp_path / "out.md"
+
+    proc = _run([str(src), "--target-format", "md", "-o", str(target)], tmp_path)
+
+    assert proc.returncode == 0, (proc.returncode, proc.stdout, proc.stderr)
+    assert target.exists()

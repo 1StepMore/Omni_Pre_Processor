@@ -145,7 +145,8 @@ Action subcommands (sugar for the flags below — the flags still work):
         "-o", "--output",
         type=Path,
         default=None,
-        help="Output file for extracted content"
+        help="Output file for extracted content (must be a file path, "
+             "not an existing directory)"
     )
 
     parser.add_argument(
@@ -495,6 +496,20 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(_error_payload("OPP_USAGE_ERROR", str(exc)), ensure_ascii=False))
         return 2
     parser.json_mode = False
+
+    # Issue #208: -o/--output names a file. Passing an existing directory used
+    # to surface much later as a bare IsADirectoryError from the write; reject
+    # it at argument time with an actionable hint instead (exit 2, like the
+    # other argument errors).
+    if args.output is not None and os.path.isdir(args.output):
+        out = args.output
+        return _emit_cli_error(
+            args,
+            "OPP_INVALID_ARGS",
+            f"-o/--output must be a file path, not an existing directory: {out}",
+            2,
+            hint=f"to write into that directory, pass a file path such as {out / 'report.md'}",
+        )
 
     # Issue #190: `opp` with no input files and no action flag used to run
     # zero files and return 1 with completely empty stdout/stderr. Treat it
