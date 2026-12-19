@@ -23,7 +23,6 @@ with a clear warning. Both the ``complex→docling`` and
 """
 from __future__ import annotations
 
-import tempfile
 from pathlib import Path
 from unittest.mock import patch
 
@@ -31,7 +30,6 @@ import pytest
 
 from opp.extractors import html as html_mod
 from opp.extractors.html import HTMLExtractor
-
 
 SIMPLE_HTML = """<html>
 <head><title>Test</title></head>
@@ -95,11 +93,9 @@ class TestDoclingRaisesFallbackToReadability:
         monkeypatch.setattr(
             HTMLExtractor, "_extract_with_docling", boom
         )
-        # Force readability quality check to fail so docling is tried.
-        monkeypatch.setattr(
-            HTMLExtractor, "_check_quality",
-            lambda self, ext, orig: (False, "forced low quality"),
-        )
+        # OPP#181: simple mode always extracts both candidates and lets the
+        # metrics decide, so no quality gate has to be stubbed to reach
+        # docling. A raising docling must still leave readability intact.
         with make_tool_choice("simple"):
             result = HTMLExtractor().extract(html_file)
         # readability should be used (it always runs in simple mode)
@@ -108,6 +104,38 @@ class TestDoclingRaisesFallbackToReadability:
         assert any("docling" in w.lower() for w in result.warnings), (
             f"Warnings: {result.warnings}"
         )
+
+
+class TestSimpleModePickByMetrics:
+    """Simple mode compares the two candidates instead of a quality gate."""
+
+    def test_picks_candidate_with_more_measurable_content(
+        self, html_file: Path, make_tool_choice, monkeypatch
+    ):
+        monkeypatch.setattr(html_mod, "DOCLING_AVAILABLE", True)
+        readability_text = "<p>tiny</p>"
+        docling_text = (
+            "<p>The docling candidate keeps considerably more body text.</p>"
+            "<p>It also keeps a second paragraph block.</p>"
+        )
+        monkeypatch.setattr(
+            HTMLExtractor,
+            "_extract_with_readability",
+            lambda self, content, warnings=None: readability_text,
+        )
+        monkeypatch.setattr(
+            HTMLExtractor,
+            "_extract_with_docling",
+            lambda self, content: docling_text,
+        )
+        with make_tool_choice("simple"):
+            result = HTMLExtractor().extract(html_file)
+        joined = "\n".join(p.text for p in result.paragraphs)
+        assert "considerably more body text" in joined, (
+            f"Docling candidate should win on body_chars. Got: {joined}"
+        )
+        assert "tiny" not in joined
+        assert any("docling" in w.lower() for w in result.warnings)
 
 
 class TestDoclingEmptyResultFallback:
