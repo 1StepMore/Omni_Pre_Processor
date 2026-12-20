@@ -56,3 +56,6 @@ gitleaks-report.json
 
 # branch-cleanup scratch (git bundle + manifests, never source)
 .backup-bundles/
+
+# 本地租约锁（各机本地状态，不提交）
+.coding-agent.lock
