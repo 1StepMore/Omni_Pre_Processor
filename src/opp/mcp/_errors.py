@@ -143,6 +143,10 @@ RECOVERY_HINTS: dict[str, RecoveryHint] = {
         "retry",
         "Wait for the rate-limit window to reset, then retry with lower concurrency.",
     ),
+    "OPP_RATE_LIMITED": RecoveryHint(
+        "retry",
+        "Wait for the rate-limit window to reset, then retry with lower concurrency.",
+    ),
 }
 
 #: Every error code this module can emit — including AUTH_FAILED /
@@ -156,6 +160,7 @@ DECLARED_ERROR_CODES: frozenset[str] = (
         "OPP_UNKNOWN_TOOL",
         "AUTH_FAILED",
         "RATE_LIMITED",
+        "OPP_RATE_LIMITED",
     }
 )
 
