@@ -7,10 +7,10 @@
 
 | Document | Lines |
 |---|---:|
-| AGENTS.md | 152 |
-| README.md | 537 |
+| AGENTS.md | 157 |
+| README.md | 541 |
 | docs/API.md | 487 |
-| docs/ARCHITECTURE.md | 266 |
+| docs/ARCHITECTURE.md | 267 |
 | docs/TROUBLESHOOTING.md | 282 |
 | docs/TUTORIAL.md | 326 |
 | docs/adr/0001-doc-inventory-gate.md | 49 |
@@ -18,7 +18,7 @@
 | docs/adr/TEMPLATE.md | 29 |
 | docs/dev/agent-era-doc-architecture.md | 300 |
 | docs/dev/cli-reference.md | 12 |
-| docs/dev/extractors.md | 38 |
+| docs/dev/extractors.md | 43 |
 | docs/dev/gotchas.md | 22 |
 | docs/dev/image-pipeline.md | 18 |
 | docs/dev/mcp-tools.md | 21 |

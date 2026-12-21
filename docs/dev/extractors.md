@@ -26,6 +26,11 @@ not in the pipeline registry: `OPPPipeline` routes `.pdf` to
 `PDF2HTMLExtractor` for image-preserving HTML output. Callers that need
 TOC/OCR instantiate `PDFExtractor` explicitly.
 
+**PDF extra**: both PDF extractors need PyMuPDF, which is AGPL-licensed and
+therefore opt-in: `pip install "omni-pre-processor[pdf]"` (or `.[all]`).
+Without it the import stays safe and extraction raises an install-hint
+`ImportError` (OPP#218).
+
 **To add a new extractor**:
 
 1. Create `src/opp/extractors/<format>.py` with a class
