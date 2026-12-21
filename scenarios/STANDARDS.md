@@ -213,9 +213,11 @@ source.
   confidence 1.0 regardless of extension. `.txt` has no extractor — it
   detects as `unknown` and the CLI exits 1.
 - **MCP tools** (`opp.mcp.server`): `ping`, `detect_format_tool`,
-  `extract_document`, `batch_extract`, `generate_markdown`,
-  `generate_xliff`, `save_skeleton`, `validate_xliff`,
-  `get_capabilities`. All require `_init_server(load_config())` and an
+  `extract_document`, `batch_extract`, `save_skeleton`, `validate_xliff`,
+  `get_capabilities`. `generate_markdown` / `generate_xliff` are folded
+  into `extract_document` (`output_path`, `style_mapping`,
+  `embed_images`) and remain importable Python functions only.
+  All require `_init_server(load_config())` and an
   allowlist set (`OPP_MCP_ALLOWED_DIRS` / `MCP_ALLOWED_DIRECTORIES`).
   Errors return `{success: false, error: {code, message}, error_code}`
   via the `@mcp_error_boundary` decorator (`opp/mcp/_errors.py`).

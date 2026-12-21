@@ -10,12 +10,17 @@ tests such as ``opp.mcp.server.extract_document(...)`` keep working)
 and provides the MCP transport layer (Server, stdio, tool registration,
 dispatch).
 
-Security layers preserved on all nine tool functions:
+Security layers preserved on all tool functions:
 - ``@mcp_error_boundary`` decorator
 - ``check_rate_limit()`` (token bucket)
 - ``check_auth(auth_token)`` (shared-secret)
 - ``PathValidator`` (allowlist, size, traversal, symlinks)
 - ``_safe_unlink()``, ``_safe_temp_output()`` (C3 fix)
+
+The default MCP surface is seven tools. ``generate_markdown`` and
+``generate_xliff`` are folded into ``extract_document`` (output_path,
+style_mapping, embed_images); their Python functions remain importable for
+backward compatibility but are no longer separately dispatched.
 
 Re-exports (backward compat for ``from opp.mcp.server import ...``):
   ping, detect_format_tool, save_skeleton, generate_markdown,
@@ -105,7 +110,9 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
         "description": (
             "Extract content from a single document file. Supports DOCX, PPTX, "
             "PDF, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, and images. "
-            "Returns markdown and/or XLIFF depending on output_formats."
+            "Returns markdown and/or XLIFF depending on output_formats, and can "
+            "write the generated artifact to output_path. This is the merged "
+            "replacement for the former generate_markdown / generate_xliff tools."
         ),
         "inputSchema": {
             "type": "object",
@@ -124,6 +131,30 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
                 "source_lang": {"type": "string", "default": "zh", "description": "Source language code."},
                 "target_lang": {"type": "string", "default": "en", "description": "Target language code."},
                 "resource_dir": {"type": "string", "description": "Directory to store extracted resources."},
+                "output_path": {
+                    "type": "string",
+                    "description": (
+                        "Optional path for the generated artifact. With one requested "
+                        "format ('md' or 'xlf') it is used verbatim. With 'both' it is "
+                        "treated as a stem: the .md and .xlf siblings are written "
+                        "(e.g. 'out.md' -> 'out.md' + 'out.xlf'). Must be inside an "
+                        "allowed directory."
+                    ),
+                },
+                "style_mapping": {
+                    "type": "object",
+                    "additionalProperties": {"type": "integer"},
+                    "description": "Optional mapping from style name to heading level (Markdown output only).",
+                },
+                "embed_images": {
+                    "type": "boolean",
+                    "default": True,
+                    "description": (
+                        "Markdown output only. When true (default), write images to a "
+                        "sibling '<output_stem>_images' directory and reference them by "
+                        "relative path; when false, embed them as base64 data URIs."
+                    ),
+                },
                 "verbose": {"type": "boolean", "default": False, "description": "Include extra metadata (detected_format, confidence, processing_steps) in the response."},
                 "ocr_lang": {"type": "string", "description": "OCR language code (e.g. 'chi_sim', 'jpn', 'fra'). Sets OPP_OCR_LANG env var before extraction. Default: 'eng'."},
                 "traceparent": {
@@ -184,64 +215,6 @@ _TOOL_SCHEMAS: list[dict[str, Any]] = [
             "type": "object",
             "properties": {
                 "file_path": {"type": "string", "description": "Absolute path to the file to inspect."},
-                "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
-            },
-            "required": ["file_path"],
-        },
-    },
-    {
-        "name": "generate_xliff",
-        "description": (
-            "Convert a document to XLIFF format for translation workflows. "
-            "Requires source and target language codes."
-        ),
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "file_path": {
-                    "type": "string",
-                    "description": "Absolute path to the source document to convert to XLIFF.",
-                },
-                "source_lang": {
-                    "type": "string",
-                    "default": "zh",
-                    "description": "Source language code recorded in the XLIFF; default is 'zh'.",
-                },
-                "target_lang": {
-                    "type": "string",
-                    "default": "en",
-                    "description": "Target language code recorded in the XLIFF; default is 'en'.",
-                },
-                "output_path": {"type": "string", "description": "Optional output XLIFF path; defaults to '<input_stem>_generated.xlf' next to the input file."},
-                "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
-            },
-            "required": ["file_path"],
-        },
-    },
-    {
-        "name": "generate_markdown",
-        "description": "Convert a document to Markdown format.",
-        "inputSchema": {
-            "type": "object",
-            "properties": {
-                "file_path": {
-                    "type": "string",
-                    "description": "Absolute path to the source document to convert to Markdown.",
-                },
-                "output_path": {
-                    "type": "string",
-                    "description": "Optional path for the generated Markdown file; defaults to '<input_stem>_generated.md' next to the input file.",
-                },
-                "style_mapping": {
-                    "type": "object",
-                    "additionalProperties": {"type": "integer"},
-                    "description": "Optional mapping from style name to heading level.",
-                },
-                "embed_images": {
-                    "type": "boolean",
-                    "default": True,
-                    "description": "When true (default), embed images as base64 data URIs in the Markdown; when false, write them as separate image files.",
-                },
                 "auth_token": {"type": "string", "description": "Shared-secret auth token; must match MCP_SHARED_SECRET when that env var is set."},
             },
             "required": ["file_path"],
@@ -335,8 +308,6 @@ _TOOL_DISPATCH: dict[str, Any] = {
     "extract_document": extract_document,
     "batch_extract": batch_extract,
     "detect_format_tool": detect_format_tool,
-    "generate_xliff": generate_xliff,
-    "generate_markdown": generate_markdown,
     "save_skeleton": save_skeleton,
     "ping": ping,
     "validate_xliff": validate_xliff,
@@ -364,7 +335,7 @@ class _Tool(types.Tool):
 
 
 async def _handle_list_tools() -> list[types.Tool]:
-    """Build the nine ``Tool`` definitions advertised to MCP clients."""
+    """Build the seven ``Tool`` definitions advertised to MCP clients."""
     return [_Tool(**schema) for schema in _TOOL_SCHEMAS]
 
 

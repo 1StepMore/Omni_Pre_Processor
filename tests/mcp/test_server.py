@@ -29,7 +29,7 @@ class TestExtractDocumentTool:
     def setup_server(self, tmp_path: Path):
         allowed_dir = PHASE0_OFFICE_DIR.resolve()
         cfg = MCPConfig(
-            allowed_directories=[allowed_dir],
+            allowed_directories=[allowed_dir, tmp_path.resolve()],
             max_file_size_bytes=100_000_000,
             request_timeout_seconds=60,
             max_images_per_extraction=100,
@@ -118,6 +118,97 @@ class TestExtractDocumentTool:
         )
 
         assert result["success"] is True
+
+    # ── #217: merged generate_markdown / generate_xliff capabilities ────
+
+    @pytest.mark.asyncio
+    async def test_extract_document_md_output_path_and_options(
+        self, setup_server, tmp_path
+    ):
+        """output_path + style_mapping + embed_images replace generate_markdown."""
+        docx_path = str(PHASE0_OFFICE_DIR / "normal.docx")
+        output_path = tmp_path / "merged.md"
+
+        result = await server.extract_document(
+            docx_path,
+            output_formats=["md"],
+            output_path=str(output_path),
+            style_mapping={"Heading 1": 1},
+            embed_images=False,
+        )
+
+        assert result["success"] is True
+        content = result["content"]
+        assert output_path.exists()
+        assert content["output_path"] == str(output_path)
+        assert content["md_output_path"] == str(output_path)
+        assert content["md_content"] == output_path.read_text(encoding="utf-8")
+        assert len(content["md_content"]) > 0
+
+    @pytest.mark.asyncio
+    async def test_extract_document_xlf_output_path(self, setup_server, tmp_path):
+        """output_path replaces generate_xliff for XLIFF output."""
+        docx_path = str(PHASE0_OFFICE_DIR / "normal.docx")
+        output_path = tmp_path / "merged.xlf"
+
+        result = await server.extract_document(
+            docx_path,
+            output_formats=["xlf"],
+            output_path=str(output_path),
+            source_lang="en",
+            target_lang="zh",
+        )
+
+        assert result["success"] is True
+        content = result["content"]
+        assert output_path.exists()
+        assert content["output_path"] == str(output_path)
+        assert content["xliff_output_path"] == str(output_path)
+        assert content["xliff_content"] == output_path.read_text(encoding="utf-8")
+        assert content["xliff_units_count"] >= 0
+
+    @pytest.mark.asyncio
+    async def test_extract_document_both_output_path_pair(
+        self, setup_server, tmp_path
+    ):
+        """For 'both', one output_path yields a deterministic .md/.xlf pair."""
+        docx_path = str(PHASE0_OFFICE_DIR / "normal.docx")
+        output_path = tmp_path / "pair.md"
+
+        result = await server.extract_document(
+            docx_path,
+            output_formats=["both"],
+            output_path=str(output_path),
+            source_lang="en",
+            target_lang="zh",
+        )
+
+        assert result["success"] is True
+        content = result["content"]
+        md_path = tmp_path / "pair.md"
+        xlf_path = tmp_path / "pair.xlf"
+        assert md_path.exists() and xlf_path.exists()
+        assert content["output_paths"] == {
+            "md": str(md_path),
+            "xlf": str(xlf_path),
+        }
+        assert "output_path" not in content
+
+    @pytest.mark.asyncio
+    async def test_extract_document_output_path_validation(
+        self, setup_server, tmp_path
+    ):
+        """An output_path outside the allowlist is denied."""
+        docx_path = str(PHASE0_OFFICE_DIR / "normal.docx")
+
+        result = await server.extract_document(
+            docx_path,
+            output_formats=["md"],
+            output_path="/tmp/forbidden_output.md",
+        )
+
+        assert result["success"] is False
+        assert result["error"]["code"] == "OPP_PATH_DENIED"
 
     # ── Issue #49: skeleton auto-save ───────────────────────────────────
 

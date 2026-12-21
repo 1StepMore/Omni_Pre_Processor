@@ -150,11 +150,9 @@ mcp_servers:
 
 When installed as a Hermes plugin, the following tools become available:
 
-- `opp_extract` - Extract content from a single file
+- `opp_extract` - Extract content from a single file (Markdown/XLIFF; optional `output_path`, `style_mapping`, `embed_images`)
 - `batch_extract` - Process multiple files at once (via opp_extract with directory path)
 - `detect_format` - Identify file format
-- `generate_markdown` - Convert to markdown
-- `generate_xliff` - Generate XLIFF for translation
 
 ## Supported Formats
 

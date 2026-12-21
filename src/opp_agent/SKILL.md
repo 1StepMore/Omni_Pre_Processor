@@ -26,11 +26,9 @@ Use OPP when you need to extract content from documents.
 
 ## Tools Available
 
-- `extract_document` - Main extraction tool
+- `extract_document` - Main extraction tool (Markdown/XLIFF output, optional `output_path`, `style_mapping`, `embed_images`)
 - `batch_extract` - Process multiple files
 - `detect_format` - Identify file format
-- `generate_markdown` - Generate markdown output
-- `generate_xliff` - Generate XLIFF for translation
 
 ## Usage Examples
 

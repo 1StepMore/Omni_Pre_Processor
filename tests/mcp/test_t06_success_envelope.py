@@ -2,9 +2,10 @@
 
 Gap-register task T-06: ``extract_document`` and ``batch_extract`` returned
 flat payload dicts (``md_content``, ``results``, … at the top level) while
-the other seven tools wrapped their payload under ``content``. This test
-enumerates all nine tools and asserts each one returns exactly the two
-top-level keys ``success`` + ``content``.
+the other tools wrapped their payload under ``content``. This test
+enumerates all seven exposed tools (plus the merged Markdown/XLIFF
+capabilities reached through ``extract_document``) and asserts each one
+returns exactly the two top-level keys ``success`` + ``content``.
 
 Contract under test (cross-repo standard, ``docs/ERROR_CODES.md:15-29``):
 
@@ -55,33 +56,41 @@ def setup_server(tmp_path: Path):
     return cfg
 
 
-# (tool_name, kwargs factory) — one successful invocation per tool.
-def _success_cases(tmp_path: Path) -> list[tuple[str, dict]]:
+# (case_id, tool_name, kwargs) — one successful invocation per tool, plus the
+# merged Markdown/XLIFF capabilities reached through extract_document.
+def _success_cases(tmp_path: Path) -> list[tuple[str, str, dict]]:
     return [
-        ("ping", {}),
-        ("detect_format_tool", {"file_path": DOCX_PATH}),
+        ("ping", "ping", {}),
+        ("detect_format_tool", "detect_format_tool", {"file_path": DOCX_PATH}),
         (
+            "extract_document_md",
             "extract_document",
-            {"file_path": DOCX_PATH, "output_formats": ["md"]},
-        ),
-        (
-            "batch_extract",
-            {"file_paths": [DOCX_PATH], "output_formats": ["md"]},
-        ),
-        (
-            "generate_markdown",
-            {"file_path": DOCX_PATH, "output_path": str(tmp_path / "out.md")},
-        ),
-        (
-            "generate_xliff",
             {
                 "file_path": DOCX_PATH,
-                "output_path": str(tmp_path / "out.xlf"),
+                "output_formats": ["md"],
+                "output_path": str(tmp_path / "merged.md"),
+                "style_mapping": {"Heading 1": 1},
+                "embed_images": False,
+            },
+        ),
+        (
+            "extract_document_xlf",
+            "extract_document",
+            {
+                "file_path": DOCX_PATH,
+                "output_formats": ["xlf"],
+                "output_path": str(tmp_path / "merged.xlf"),
                 "source_lang": "en",
                 "target_lang": "zh",
             },
         ),
         (
+            "batch_extract",
+            "batch_extract",
+            {"file_paths": [DOCX_PATH], "output_formats": ["md"]},
+        ),
+        (
+            "save_skeleton",
             "save_skeleton",
             {
                 "file_path": DOCX_PATH,
@@ -89,8 +98,8 @@ def _success_cases(tmp_path: Path) -> list[tuple[str, dict]]:
                 "output_dir": str(tmp_path),
             },
         ),
-        ("validate_xliff", {"xliff_content": MINIMAL_XLIFF}),
-        ("get_capabilities", {}),
+        ("validate_xliff", "validate_xliff", {"xliff_content": MINIMAL_XLIFF}),
+        ("get_capabilities", "get_capabilities", {}),
     ]
 
 
@@ -99,24 +108,24 @@ EXPECTED_TOP_LEVEL = {"success", "content"}
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "tool_name",
+    "case_id",
     [
         "ping",
         "detect_format_tool",
-        "extract_document",
+        "extract_document_md",
+        "extract_document_xlf",
         "batch_extract",
-        "generate_markdown",
-        "generate_xliff",
         "save_skeleton",
         "validate_xliff",
         "get_capabilities",
     ],
 )
-async def test_success_envelope_top_level_keys(setup_server, tmp_path, tool_name):
-    """Each of the 9 OPP tools must return exactly {success, content} on success."""
-    cases = dict((name, kwargs) for name, kwargs in _success_cases(tmp_path))
+async def test_success_envelope_top_level_keys(setup_server, tmp_path, case_id):
+    """Every exposed tool returns exactly {success, content} on success."""
+    cases = {cid: (name, kwargs) for cid, name, kwargs in _success_cases(tmp_path)}
+    tool_name, kwargs = cases[case_id]
     fn = getattr(opp_server, tool_name)
-    result = await fn(**cases[tool_name])
+    result = await fn(**kwargs)
 
     assert result["success"] is True, (
         f"{tool_name}: success must be True, got {result!r}"
