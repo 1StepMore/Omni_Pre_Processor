@@ -1,10 +1,21 @@
+"""PDF extractor: text blocks, tables, images, TOC and OCR fallback.
+
+PyMuPDF is an optional dependency (the ``pdf`` extra) because it is
+AGPL-licensed. Importing this module without it stays safe; extraction
+raises a clear install hint instead (OPP#218).
+"""
+from __future__ import annotations
+
 import os
 import re
 from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
-import pymupdf as fitz
+try:  # optional `pdf` extra (OPP#218)
+    import pymupdf as fitz
+except ImportError:  # pragma: no cover - installation-dependent, tested via monkeypatch
+    fitz = None
 
 from opp.extractors import rapidocr_adapter
 from opp.extractors.base import ExtractorBase
@@ -17,6 +28,19 @@ from opp.utils.dataclasses import (
     TextBlockData,
 )
 from opp.utils.exceptions import CorruptedFileError, PasswordProtectedError
+
+_PDF_EXTRA_HINT = (
+    "PDF extraction requires PyMuPDF (pymupdf). Install the optional PDF "
+    'extra with: pip install "omni-pre-processor[pdf]"'
+)
+
+
+def _require_fitz():
+    """Return the PyMuPDF module or raise the optional-extra install hint."""
+    if fitz is None:
+        raise ImportError(_PDF_EXTRA_HINT)
+    return fitz
+
 
 
 def _get_ocr_lang() -> str:
@@ -76,6 +100,7 @@ class PDFExtractor(ExtractorBase):
         return None
 
     def extract(self, input_path: Path) -> ExtractionResult:
+        _require_fitz()
         self.validate_file(input_path)
         metadata = self.get_file_info(input_path)
         warnings: list[str] = []
@@ -209,6 +234,7 @@ class PDFExtractor(ExtractorBase):
         return "\n".join(out_lines)
 
     def extract_text_blocks(self, doc: fitz.Document) -> list[TextBlockData]:
+        _require_fitz()
         result: list[TextBlockData] = []
         max_pages = self.MAX_PAGES
         page_limit = min(doc.page_count, max_pages)
@@ -401,6 +427,7 @@ class PDFExtractor(ExtractorBase):
         return result
 
     def extract_toc(self, input_path: Path) -> list[ParagraphData]:
+        _require_fitz()
         try:
             doc: fitz.Document = fitz.open(input_path)
         except Exception as e:

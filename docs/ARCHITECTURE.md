@@ -42,8 +42,9 @@ For the operator-facing quickstart, see [README.md](../README.md). For the funct
                      └────────────┘  └──────────────┘  └──────────────┘
 
 External sub-packages used by the extractors:
-  python-docx, python-pptx, pymupdf, openpyxl, beautifulsoup4, ebooklib,
-  extract-msg, faster-whisper, markitdown[youtube-transcription], rapidocr-onnxruntime
+  python-docx, python-pptx, pymupdf (optional `[pdf]` extra, AGPL), openpyxl,
+  beautifulsoup4, ebooklib, extract-msg, faster-whisper,
+  markitdown[youtube-transcription], rapidocr-onnxruntime
 ```
 
 ---

@@ -68,7 +68,6 @@ _OPP_CHECKOUT_DIR = "Omni_Pre_Processor"
 #: Core extraction backends, grouped by the formats they serve.
 #: Each entry is ``(import name, pip distribution name)``.
 _CORE_BACKENDS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
-    ("pdf backend", (("pymupdf", "pymupdf"),)),
     (
         "office backend",
         (
@@ -92,7 +91,9 @@ _CORE_BACKENDS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
 
 #: Optional backends: the base install works without them, but the matching
 #: capability degrades, so a missing one is reported as WARN (issue #204).
+#: PyMuPDF moved here with the ``pdf`` extra (OPP#218, AGPL licence).
 _OPTIONAL_BACKENDS: tuple[tuple[str, tuple[tuple[str, str], ...]], ...] = (
+    ("pdf backend", (("pymupdf", "pymupdf"),)),
     (
         "ocr backend",
         (

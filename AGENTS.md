@@ -18,6 +18,11 @@ cross-module orchestration; this file is for working **inside** OPP.
 
 > **Prerequisite:** Python >= 3.13. Verify with `python3 --version`.
 
+> **PDF extraction is an optional extra.** PyMuPDF is AGPL-licensed, so it
+> is not a core dependency: install
+> `pip install "omni-pre-processor[pdf]"` (or `.[all]`). Without it, PDF
+> extraction raises a clear install-hint error (OPP#218).
+
 This file is an **index + invariants** file (≤200 lines, OPP#119): detail
 lives in `docs/dev/*.md` and `docs/API.md`, not here.
 

@@ -29,7 +29,6 @@ dependencies = [
     "python-docx>=1.0.0",
     "pydantic>=2.0.0",
     "python-pptx>=1.0.0",
-    "pymupdf>=1.27.0",
     "translate-toolkit>=3.0.0",
     "lxml>=5.0.0",
     "python-json-logger>=2.0.0",
@@ -60,6 +59,9 @@ dev = [
     # （src/ 运行期不用 weasyprint，仅此测试用）。PyMuPDF Story 不支持
     # position:absolute，无法替代（OPP#183）。
     "weasyprint>=60",
+    # PDF 已是可选 `pdf` extra（OPP#218），但 tests/conftest.py 在模块顶层
+    # import fitz 造 PDF 夹具，所以测试环境仍必须装 PyMuPDF。
+    "pymupdf>=1.27.0",
 ]
 office = [
     "numpy>=2.0.0",
@@ -89,12 +91,19 @@ audio = [
 notebook = [
     "nbformat>=5.0.0",
 ]
+# PDF extraction uses PyMuPDF, which is AGPL-licensed. It is opt-in so the
+# core MIT install does not pull AGPL code; install with
+# `pip install "omni-pre-processor[pdf]"` (OPP#218).
+pdf = [
+    "pymupdf>=1.27.0",
+]
 mcp = [
     "mcp>=2,<3",
     "pyyaml>=5.0.0",
 ]
 all = [
     "markitdown[audio,notebook,office,web,email,ocr,mcp,youtube]",
+    "pymupdf>=1.27.0",
 ]
 
 # Test dependencies live in BOTH places on purpose:
@@ -121,6 +130,9 @@ dev = [
     # 在模块顶层直接 import PIL；weasyprint 渲染 e2e 用例同属 dev 组。
     "pillow>=10.0.0",
     "weasyprint>=60",
+    # 同 optional-dependencies.dev：PDF 运行期走可选 `pdf` extra，
+    # 但测试夹具（tests/conftest.py）在模块顶层 import fitz（OPP#218）。
+    "pymupdf>=1.27.0",
 ]
 
 [project.scripts]

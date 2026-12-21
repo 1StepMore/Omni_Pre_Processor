@@ -2056,7 +2056,6 @@ dependencies = [
     { name = "pandas" },
     { name = "prometheus-client" },
     { name = "pydantic" },
-    { name = "pymupdf" },
     { name = "python-docx" },
     { name = "python-json-logger" },
     { name = "python-pptx" },
@@ -2069,6 +2068,7 @@ dependencies = [
 all = [
     { name = "markitdown", version = "0.0.2", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.14'" },
     { name = "markitdown", version = "0.1.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.14'" },
+    { name = "pymupdf" },
 ]
 audio = [
     { name = "faster-whisper" },
@@ -2077,6 +2077,7 @@ audio = [
 ]
 dev = [
     { name = "pillow" },
+    { name = "pymupdf" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -2099,6 +2100,9 @@ ocr = [
 office = [
     { name = "numpy" },
 ]
+pdf = [
+    { name = "pymupdf" },
+]
 web = [
     { name = "docling" },
 ]
@@ -2111,6 +2115,7 @@ youtube = [
 dev = [
     { name = "mcp" },
     { name = "pillow" },
+    { name = "pymupdf" },
     { name = "pytest" },
     { name = "pytest-asyncio" },
     { name = "pytest-cov" },
@@ -2142,7 +2147,9 @@ requires-dist = [
     { name = "prometheus-client", specifier = ">=0.20.0" },
     { name = "pydantic", specifier = ">=2.0.0" },
     { name = "pydub", marker = "extra == 'audio'", specifier = ">=0.23.0" },
-    { name = "pymupdf", specifier = ">=1.27.0" },
+    { name = "pymupdf", marker = "extra == 'all'", specifier = ">=1.27.0" },
+    { name = "pymupdf", marker = "extra == 'dev'", specifier = ">=1.27.0" },
+    { name = "pymupdf", marker = "extra == 'pdf'", specifier = ">=1.27.0" },
     { name = "pytest", marker = "extra == 'dev'", specifier = ">=9.0.0" },
     { name = "pytest-asyncio", marker = "extra == 'dev'", specifier = ">=0.24" },
     { name = "pytest-cov", marker = "extra == 'dev'", specifier = ">=7.0.0" },
@@ -2157,12 +2164,13 @@ requires-dist = [
     { name = "translate-toolkit", specifier = ">=3.0.0" },
     { name = "weasyprint", marker = "extra == 'dev'", specifier = ">=60" },
 ]
-provides-extras = ["dev", "office", "web", "email", "ocr", "youtube", "audio", "notebook", "mcp", "all"]
+provides-extras = ["dev", "office", "web", "email", "ocr", "youtube", "audio", "notebook", "pdf", "mcp", "all"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "mcp", specifier = ">=2,<3" },
     { name = "pillow", specifier = ">=10.0.0" },
+    { name = "pymupdf", specifier = ">=1.27.0" },
     { name = "pytest", specifier = ">=9.0.0" },
     { name = "pytest-asyncio", specifier = ">=0.24" },
     { name = "pytest-cov", specifier = ">=7.0.0" },

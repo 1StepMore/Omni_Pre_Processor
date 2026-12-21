@@ -195,9 +195,10 @@ class PDF2HTMLExtractor(ExtractorBase):
         try:
             import pymupdf as fitz
         except ImportError:
-            raise RuntimeError(
-                "PyMuPDF (fitz) is not installed. Install with: pip install pymupdf"
-            )
+            raise ImportError(
+                "PDF extraction requires PyMuPDF (pymupdf). Install the "
+                'optional PDF extra with: pip install "omni-pre-processor[pdf]"'
+            ) from None
 
         # Step 1: Convert PDF -> HTML via PyMuPDF
         with tempfile.TemporaryDirectory() as tmp_dir:

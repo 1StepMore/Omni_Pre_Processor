@@ -78,6 +78,9 @@ pip install -e ".[office]"
 
 # With email and OCR (EML, MSG, Tesseract, RapidOCR)
 pip install -e ".[email]"
+
+# With PDF extraction (PyMuPDF is AGPL-licensed, hence opt-in)
+pip install -e ".[pdf]"
 ```
 
 ### 可选依赖
@@ -86,6 +89,7 @@ pip install -e ".[email]"
 
 | 依赖组 | 命令 | 用途 | 体积 |
 |--------|------|------|------|
+| `[pdf]` | `pip install -e ".[pdf]"` | PDF 提取（PyMuPDF；AGPL 许可，核心安装不含） | ~25MB |
 | `[web]` | `pip install -e ".[web]"` | HTML 提取的 docling（AI）质量升级；`markdownify` / `readability-lxml` 已入核心依赖，无需 extra（#146） | ~2GB |
 | `[ocr]` | `pip install -e ".[ocr]"` | 图片 OCR（RapidOCR） | ~100MB |
 | `[youtube]` | `pip install -e ".[youtube]"` | YouTube `.url` 自动检测 | ~50MB |
