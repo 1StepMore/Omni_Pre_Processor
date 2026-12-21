@@ -114,6 +114,25 @@ class TestNotInitializedRegistry:
         assert "{" not in rec["hint"] and "}" not in rec["hint"]
 
 
+class TestRateLimitedRegistry:
+    """OPP_RATE_LIMITED is emitted by MCP tools and must be recoverable."""
+
+    def test_code_is_declared(self):
+        from opp.mcp._errors import DECLARED_ERROR_CODES
+
+        assert "OPP_RATE_LIMITED" in DECLARED_ERROR_CODES
+
+    def test_code_retries_like_rate_limited(self):
+        from opp.mcp._errors import RECOVERY_HINTS, recovery_for
+
+        assert "OPP_RATE_LIMITED" in RECOVERY_HINTS
+        assert recovery_for("OPP_RATE_LIMITED")["strategy"] == "retry"
+        assert (
+            recovery_for("OPP_RATE_LIMITED")["strategy"]
+            == recovery_for("RATE_LIMITED")["strategy"]
+        )
+
+
 # ── Defect 1: CLI catch-all — real subprocess surface ────────────────
 
 
