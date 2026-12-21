@@ -110,11 +110,9 @@ resource_storage_dir: ./mcp_resources
 
 When installed as an OpenCode skill, the following tools become available:
 
-- `extract_document` - Extract content from a single file
+- `extract_document` - Extract content from a single file (Markdown/XLIFF; optional `output_path`, `style_mapping`, `embed_images`)
 - `batch_extract` - Process multiple files at once
 - `detect_format` - Identify file format
-- `generate_markdown` - Convert to markdown
-- `generate_xliff` - Generate XLIFF for translation
 
 ## Supported Formats
 

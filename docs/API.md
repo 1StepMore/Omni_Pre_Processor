@@ -91,7 +91,9 @@ opp --clear-cache
 
 ## MCP tools reference
 
-The MCP server is `opp.mcp.server` (entry point: `opp-mcp-server`). It uses `mcp.server.Server` + `mcp.server.stdio.stdio_server` (stdin/stdout transport). All 9 tool functions are also importable as module-level async functions for direct in-process tests. The source-of-truth registry is `_TOOL_SCHEMAS` / `_TOOL_DISPATCH` in `src/opp/mcp/server.py`; the same nine tools are enumerated in `AGENTS.md` ("MCP tools (9 total)") and readable at runtime via the `get_capabilities` tool. Every one of the nine is documented below.
+The MCP server is `opp.mcp.server` (entry point: `opp-mcp-server`). It uses `mcp.server.Server` + `mcp.server.stdio.stdio_server` (stdin/stdout transport). All tool functions are also importable as module-level async functions for direct in-process tests. The source-of-truth registry is `_TOOL_SCHEMAS` / `_TOOL_DISPATCH` in `src/opp/mcp/server.py`; the same seven tools are enumerated in `AGENTS.md` ("MCP tools (7 total)") and readable at runtime via the `get_capabilities` tool. Every one of the seven is documented below.
+
+The former `generate_markdown` / `generate_xliff` tools are merged into `extract_document` (`output_path`, `style_mapping`, `embed_images`). Their Python functions remain importable from `opp.mcp.tools.generate` for compatibility, but they are not separately exposed or dispatched.
 
 Security layers (applied per tool): token-bucket rate limiter, optional `MCP_SHARED_SECRET` auth, `PathValidator` (allowlist + extension whitelist + size + symlink checks).
 
@@ -121,7 +123,7 @@ The `traceparent` request parameter is currently advertised only on `extract_doc
 
 ### 1. `extract_document`
 
-Extract content from a single document. Returns Markdown and/or XLIFF as text in the response (NOT written to disk by default).
+Extract content from a single document. Returns Markdown and/or XLIFF as text in the response; when `output_path` is given the generated artifact is also written to disk. This tool also carries the merged `generate_markdown` / `generate_xliff` capabilities.
 
 **Input schema**
 
@@ -132,6 +134,9 @@ Extract content from a single document. Returns Markdown and/or XLIFF as text in
 | `source_lang` | string | no | `zh` | Source language code. |
 | `target_lang` | string | no | `en` | Target language code. |
 | `resource_dir` | string | no | (none) | Directory for extracted resources. Must be inside an allowed directory. |
+| `output_path` | string | no | (none) | Write the generated artifact here. With one requested format (`md` or `xlf`) it is used verbatim; with `both` it is a stem and the `.md` / `.xlf` siblings are written (e.g. `out.md` → `out.md` + `out.xlf`). Must be inside an allowed directory. |
+| `style_mapping` | object<string,int> | no | (none) | Style name → heading level overrides for Markdown output. |
+| `embed_images` | bool | no | `true` | Markdown only. `true` writes images to a sibling `<output_stem>_images` directory and references them by relative path; `false` embeds base64 data URIs. |
 | `verbose` | bool | no | `false` | Include extra metadata (`detected_format`, `confidence`, `processing_steps`) under `content`. |
 | `ocr_lang` | string | no | `"eng"` | OCR language code (e.g. `chi_sim`, `jpn`, `fra`). |
 | `traceparent` | string | no | (none) | Optional W3C Trace Context header. The dispatcher makes this call's span a child of the upstream trace and echoes the propagated value under `content.traceparent`. |
@@ -160,17 +165,19 @@ Extract content from a single document. Returns Markdown and/or XLIFF as text in
     },
     "suggested_pipeline": "md",
     "md_content": "---\nsource_lang: zh\ntarget_lang: en\n---\n\n# Title\n...",
+    "md_output_path": "/path/to/document.md",
     "images_dir": "/path/to/document_images",
     "images_json_path": "/path/to/document.images.json",
     "xliff_content": "<?xml version=\"1.0\"?>\n<xliff ...>...</xliff>",
     "xliff_units_count": 42,
+    "xliff_output_path": "/path/to/document.xlf",
     "skeleton_path": "/path/to/document.skeleton.zip",
     "traceparent": "00-4bf92f...-00f067...-01"
   }
 }
 ```
 
-Only the keys relevant to the request are present: `md_content`/`images_dir` for `md`/`both`; `xliff_content`/`xliff_units_count` for `xlf`/`both`; `images_json_path` when images exist; `skeleton_path` for DOCX/PPTX/EPUB inputs; `detected_format`/`confidence`/`processing_steps` only when `verbose=true`; `traceparent` only when tracing is active. A rejected XLIFF generation surfaces `error_code: OPP_XLIFF_UNSUPPORTED` (e.g. PDF input).
+Only the keys relevant to the request are present: `md_content`/`images_dir` for `md`/`both`; `xliff_content`/`xliff_units_count` for `xlf`/`both`; `images_json_path` when images exist; `skeleton_path` for DOCX/PPTX/EPUB inputs; `detected_format`/`confidence`/`processing_steps` only when `verbose=true`; `traceparent` only when tracing is active. With an explicit `output_path`, `md_output_path` / `xliff_output_path` report the written files; for a single requested format the same path is also returned as `output_path`, while `both` returns `output_paths: {"md": ..., "xlf": ...}`. A rejected XLIFF generation surfaces `error_code: OPP_XLIFF_UNSUPPORTED` (e.g. PDF input).
 
 **Example call**
 
@@ -186,7 +193,7 @@ Only the keys relevant to the request are present: `md_content`/`images_dir` for
 }
 ```
 
-**Persisting output** — the MCP response is text-only. The caller (agent or test) must write the text to disk if persistence is required.
+**Persisting output** — pass `output_path` to have the generated Markdown/XLIFF written to disk; without it the response carries only text and the caller (agent or test) must write it if persistence is required.
 
 ---
 
@@ -258,68 +265,7 @@ Magic-bytes file format detection (extension-agnostic).
 
 ---
 
-### 4. `generate_xliff`
-
-Extract to XLIFF only. Returns the XLIFF text and writes to `output_path` (default: `<input_stem>_generated.xlf` next to the input).
-
-**Input schema**
-
-| Param | Type | Required | Default |
-|-------|------|----------|---------|
-| `file_path` | string | yes | — |
-| `source_lang` | string | no | `zh` |
-| `target_lang` | string | no | `en` |
-| `output_path` | string | no | `<stem>_generated.xlf` |
-| `auth_token` | string | no | (none) |
-
-**Output**
-
-```json
-{
-  "success": true,
-  "content": {
-    "xliff_content": "<?xml ...",
-    "output_path": "/data/lease_generated.xlf",
-    "units_count": 42
-  }
-}
-```
-
-PDF inputs to XLIFF are blocked by design (unsupported by downstream tools) and return an error envelope with `error_code: OPP_INVALID_INPUT`.
-
----
-
-### 5. `generate_markdown`
-
-Extract to Markdown only. Returns MD text and writes to `output_path` (default: `<stem>_generated.md`).
-
-**Input schema**
-
-| Param | Type | Required | Default |
-|-------|------|----------|---------|
-| `file_path` | string | yes | — |
-| `output_path` | string | no | `<stem>_generated.md` |
-| `style_mapping` | object<string,int> | no | (none) |
-| `embed_images` | bool | no | `true` |
-| `auth_token` | string | no | (none) |
-
-**Output**
-
-```json
-{
-  "success": true,
-  "content": {
-    "markdown_content": "# Title\n...",
-    "output_path": "/data/lease_generated.md",
-    "images_dir": "/data/lease_generated/lease_generated_images",
-    "images_count": 5
-  }
-}
-```
-
----
-
-### 6. `save_skeleton`
+### 4. `save_skeleton`
 
 Save the original DOCX/PPTX ZIP skeleton (required by ORF `apply_xliff` for XLIFF→DOCX/PPTX backfill).
 
@@ -349,7 +295,7 @@ Key files preserved in the skeleton:
 
 ---
 
-### 7. `ping`
+### 5. `ping`
 
 Health check. Like every tool it passes through `@mcp_error_boundary` and is subject to the rate limiter and shared-secret check.
 
@@ -369,7 +315,7 @@ Health check. Like every tool it passes through `@mcp_error_boundary` and is sub
 
 ---
 
-### 8. `validate_xliff`
+### 6. `validate_xliff`
 
 Validate an XLIFF 1.2 document against the OASIS XSD schema and the trans-unit content rules (non-empty source, unique IDs, valid language codes). Pass either inline `xliff_content` (preferred for agent workflows), `file_path`, or its pipeline alias `xliff_path`; if `xliff_content` is supplied it wins. Providing both `file_path` and `xliff_path` is rejected as ambiguous. The result is a successful call even when the XLIFF is invalid — inspect `content.is_valid`.
 
@@ -409,7 +355,7 @@ At least one of `xliff_content` / `file_path` / `xliff_path` is required; otherw
 
 ---
 
-### 9. `get_capabilities`
+### 7. `get_capabilities`
 
 Self-description tool. Returns the module's static capabilities, including the runtime tool list, so an agent can discover what the server exposes without hardcoding it.
 
@@ -419,7 +365,7 @@ Self-description tool. Returns the module's static capabilities, including the r
 |-------|------|----------|
 | `auth_token` | string | no |
 
-**Output schema (success)** — `content.input_formats` currently lists 16 values (`docx`, `pptx`, `pdf`, `xlsx`, `csv`, `json`, `xml`, `html`, `epub`, `eml`, `msg`, `image`, `audio`, `video`, `youtube`, `ipynb`); `content.tools` lists all nine MCP tools.
+**Output schema (success)** — `content.input_formats` currently lists 16 values (`docx`, `pptx`, `pdf`, `xlsx`, `csv`, `json`, `xml`, `html`, `epub`, `eml`, `msg`, `image`, `audio`, `video`, `youtube`, `ipynb`); `content.tools` lists all seven MCP tools.
 
 ```json
 {
@@ -429,7 +375,7 @@ Self-description tool. Returns the module's static capabilities, including the r
     "version": "0.9.1",
     "input_formats": ["docx", "pptx", "pdf", "xlsx", "csv", "json", "xml", "html", "epub", "eml", "msg", "image", "audio", "video", "youtube", "ipynb"],
     "output_formats": ["md", "xliff"],
-    "tools": ["extract_document", "batch_extract", "detect_format_tool", "generate_markdown", "generate_xliff", "save_skeleton", "ping", "validate_xliff", "get_capabilities"]
+    "tools": ["extract_document", "batch_extract", "detect_format_tool", "save_skeleton", "ping", "validate_xliff", "get_capabilities"]
   }
 }
 ```

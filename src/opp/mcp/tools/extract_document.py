@@ -27,6 +27,9 @@ async def extract_document(
     source_lang: str = "zh",
     target_lang: str = "en",
     resource_dir: str | None = None,
+    output_path: str | None = None,
+    style_mapping: dict[str, int] | None = None,
+    embed_images: bool = True,
     verbose: bool = False,
     ocr_lang: str | None = None,
     traceparent: str | None = None,
@@ -36,7 +39,10 @@ async def extract_document(
 
     Supports DOCX, PPTX, PDF, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG,
     and images. Returns markdown and/or XLIFF depending on
-    ``output_formats``.
+    ``output_formats``. This is the merged replacement for the former
+    ``generate_markdown`` / ``generate_xliff`` MCP tools: those Python
+    functions remain importable, but their capabilities (explicit output
+    path, style mapping, image embedding) are all reachable here.
 
     Args:
         file_path: Absolute path to the source document.
@@ -44,6 +50,14 @@ async def extract_document(
         source_lang: Source language code (default ``"zh"``).
         target_lang: Target language code (default ``"en"``).
         resource_dir: Optional directory for extracted resources.
+        output_path: Optional path for the generated artifact. With a single
+            requested format it is used verbatim. With ``"both"`` it is a
+            deterministic stem: the ``.md`` and ``.xlf`` siblings are written.
+        style_mapping: Optional style-name → heading-level overrides for
+            Markdown generation.
+        embed_images: Markdown only. When true (default) images are written to
+            a sibling ``<output_stem>_images`` directory and referenced by
+            relative path; when false they are embedded as base64 data URIs.
         verbose: Include extra metadata in the response.
         ocr_lang: OCR language code (e.g. ``"chi_sim"``).
         traceparent: Optional W3C Trace Context ``traceparent`` header. The
@@ -123,6 +137,40 @@ async def extract_document(
                 message="Resource directory must be within allowed directories",
             )
 
+    # -- explicit output path(s) ------------------------------------------
+    # A single requested format uses output_path verbatim. "both" treats it
+    # as a stem and writes deterministic .md/.xlf siblings, so one call still
+    # has an unambiguous destination pair.
+    md_requested = "md" in output_formats or "both" in output_formats
+    xlf_requested = "xlf" in output_formats or "both" in output_formats
+
+    md_target: Path | None = None
+    xliff_target: Path | None = None
+    if output_path is not None:
+        requested_output = Path(output_path)
+        if md_requested and xlf_requested:
+            md_target = requested_output.with_suffix(".md")
+            xliff_target = requested_output.with_suffix(".xlf")
+        elif md_requested:
+            md_target = requested_output
+        elif xlf_requested:
+            xliff_target = requested_output
+
+        for candidate in (md_target, xliff_target):
+            if candidate is None:
+                continue
+            output_validation = _c._validator.validate_path(
+                str(candidate), allow_missing=True
+            )
+            if not output_validation.success:
+                raise McpError(
+                    code="OPP_PATH_DENIED",
+                    message=(
+                        "Output path validation failed: "
+                        f"{output_validation.error}"
+                    ),
+                )
+
     # -- run extraction ---------------------------------------------------
     try:
         result = _c._pipeline.process_file(Path(file_path))
@@ -146,20 +194,32 @@ async def extract_document(
     )
 
     # -- MD output ---------------------------------------------------------
-    if "md" in output_formats or "both" in output_formats:
+    if md_requested:
         if result.extraction_result:
-            md_output_path = _c._safe_temp_output(".md", Path(file_path).parent)
+            keep_md = md_target is not None
+            md_output_path = (
+                md_target
+                if keep_md
+                else _c._safe_temp_output(".md", Path(file_path).parent)
+            )
             try:
-                _c._pipeline.generate_markdown(result.extraction_result, md_output_path)
+                _c._pipeline.generate_markdown(
+                    result.extraction_result,
+                    md_output_path,
+                    style_mapping=style_mapping,
+                    embed_images=embed_images,
+                )
                 if md_output_path.exists():
                     with open(md_output_path, "r", encoding="utf-8") as f:
                         response["md_content"] = f.read()
-                    _c._safe_unlink(md_output_path)
-                images_dir = (
-                    md_output_path.parent / f"{Path(file_path).stem}_images"
-                )
+                    if keep_md:
+                        response["md_output_path"] = str(md_output_path)
+                        if not xlf_requested:
+                            response["output_path"] = str(md_output_path)
+                images_dir = md_output_path.parent / f"{md_output_path.stem}_images"
                 if images_dir.exists():
-                    _c._tempfiles.add(images_dir)
+                    if not keep_md:
+                        _c._tempfiles.add(images_dir)
                     response["images_dir"] = str(images_dir)
             except Exception as e:
                 logger.debug("Markdown generation failed: %s", e)
@@ -167,7 +227,8 @@ async def extract_document(
                     f"Markdown generation failed: {str(e)}"
                 )
             finally:
-                _c._safe_unlink(md_output_path)
+                if not keep_md:
+                    _c._safe_unlink(md_output_path)
 
     # -- images.json output ------------------------------------------------
     if "json" in output_formats or (
@@ -198,9 +259,14 @@ async def extract_document(
                     _c._safe_unlink(images_json_path)
 
     # -- XLIFF output ------------------------------------------------------
-    if "xlf" in output_formats or "both" in output_formats:
+    if xlf_requested:
         if result.extraction_result:
-            xliff_output_path = _c._safe_temp_output(".xlf", Path(file_path).parent)
+            keep_xlf = xliff_target is not None
+            xliff_output_path = (
+                xliff_target
+                if keep_xlf
+                else _c._safe_temp_output(".xlf", Path(file_path).parent)
+            )
             try:
                 _c._pipeline.generate_xliff(
                     result.extraction_result,
@@ -216,6 +282,10 @@ async def extract_document(
                     response["xliff_units_count"] = (
                         xliff_content.count("<trans-unit") if xliff_content else 0
                     )
+                    if keep_xlf:
+                        response["xliff_output_path"] = str(xliff_output_path)
+                        if not md_requested:
+                            response["output_path"] = str(xliff_output_path)
             except ValueError as e:
                 # T-07: never reflect raw exception text to the client.
                 # Log the detail server-side; raise the typed error so the
@@ -235,8 +305,14 @@ async def extract_document(
                     f"XLIFF generation failed: {str(e)}"
                 )
             finally:
-                if not _c._config.output_dir:
+                if not keep_xlf and not _c._config.output_dir:
                     _c._safe_unlink(xliff_output_path)
+
+    if md_target is not None and xliff_target is not None:
+        response["output_paths"] = {
+            "md": str(md_target),
+            "xlf": str(xliff_target),
+        }
 
     # -- Skeleton output (Issue #49) -------------------------------------
     # Always save the skeleton.zip when extraction produced one, so the
@@ -294,9 +370,9 @@ async def extract_document(
             1.0 if response["detected_format"] != "unknown" else 0.0
         )
         steps: list[str] = ["detection", "extraction"]
-        if "md" in output_formats or "both" in output_formats:
+        if md_requested:
             steps.append("md_generation")
-        if "xlf" in output_formats or "both" in output_formats:
+        if xlf_requested:
             steps.append("xliff_generation")
         response["processing_steps"] = steps
 

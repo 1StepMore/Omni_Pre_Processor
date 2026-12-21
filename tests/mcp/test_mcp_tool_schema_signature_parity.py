@@ -75,7 +75,15 @@ def test_every_schema_property_is_accepted_by_dispatched_function():
     This is the general invariant behind the ``traceparent`` bug: the schema
     must never advertise a parameter the function rejects.
     """
-    assert len(opp_server._TOOL_SCHEMAS) == 9, "source truth is nine MCP tools"
+    assert {schema["name"] for schema in opp_server._TOOL_SCHEMAS} == {
+        "extract_document",
+        "batch_extract",
+        "detect_format_tool",
+        "save_skeleton",
+        "ping",
+        "validate_xliff",
+        "get_capabilities",
+    }, "source truth is seven MCP tools"
 
     for schema in opp_server._TOOL_SCHEMAS:
         name = schema["name"]

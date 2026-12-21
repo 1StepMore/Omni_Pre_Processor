@@ -87,11 +87,9 @@ mcp_servers:
 
 Once Hermes restarts with the new configuration, it should automatically discover the OPP tools:
 
-- `extract_document` - Extract content from a single file
+- `extract_document` - Extract content from a single file (Markdown/XLIFF; optional `output_path`, `style_mapping`, `embed_images`)
 - `batch_extract` - Process multiple files at once
 - `detect_format` - Identify file format
-- `generate_markdown` - Convert to markdown
-- `generate_xliff` - Generate XLIFF for translation
 
 ### Manual Test
 
@@ -157,27 +155,20 @@ result = await detect_format(
 
 Returns `format` (e.g., "DOCX", "PDF", "UNKNOWN") and `confidence` score.
 
-### generate_markdown
+### Writing Markdown / XLIFF artifacts
 
-Convert a document to markdown format.
-
-```python
-result = await generate_markdown(
-    file_path="<your-documents-dir>/document.docx",
-    output_path="<your-output-dir>/document.md"
-)
-```
-
-### generate_xliff
-
-Generate XLIFF 1.2 format for translation workflows.
+`extract_document` covers the former `generate_markdown` / `generate_xliff`
+tools through `output_formats` and `output_path`:
 
 ```python
-result = await generate_xliff(
+result = await extract_document(
     file_path="<your-documents-dir>/document.docx",
+    output_formats="both",
+    output_path="<your-output-dir>/document.md",  # -> document.md + document.xlf
     source_lang="en",
     target_lang="zh",
-    output_path="<your-output-dir>/document.xlf"
+    style_mapping={"Heading 1": 1},
+    embed_images=False,
 )
 ```
 

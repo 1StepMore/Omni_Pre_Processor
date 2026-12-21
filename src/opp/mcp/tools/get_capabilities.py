@@ -16,11 +16,10 @@ _INPUT_FORMATS = [
     "epub", "eml", "msg", "image", "audio", "video", "youtube", "ipynb",
 ]
 
-# 9 MCP tools (this one included)
+# 7 MCP tools (this one included)
 _TOOLS = [
     "extract_document", "batch_extract", "detect_format_tool",
-    "generate_markdown", "generate_xliff", "save_skeleton",
-    "ping", "validate_xliff", "get_capabilities",
+    "save_skeleton", "ping", "validate_xliff", "get_capabilities",
 ]
 
 # Note: validate_xliff was added in the prior session (commit 7ff9f04)
@@ -38,7 +37,7 @@ async def get_capabilities(
         content.version (str | None): OPP version (best-effort)
         content.input_formats (list[str]): 16 input file formats
         content.output_formats (list[str]): ["md", "xliff"]
-        content.tools (list[str]): 9 available MCP tool names
+        content.tools (list[str]): 7 available MCP tool names
         content.degradations (list[str]): optional-dependency degradations
             currently active; empty when the install is complete
     """

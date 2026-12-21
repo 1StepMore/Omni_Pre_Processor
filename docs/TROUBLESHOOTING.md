@@ -80,7 +80,7 @@ If you only need Markdown, drop `--target-format` or set it to `md` and the targ
 
 ## 5. PDF → XLIFF blocked
 
-**Symptom**: `generate_xliff` returns `{"success": false, "error": "PDF to XLIFF is not supported"}` or similar.
+**Symptom**: `extract_document` with `output_formats=["xlf"]` (or the legacy `generate_xliff` function) returns `{"success": false, "error": "PDF to XLIFF is not supported"}` or similar.
 
 **Diagnosis**: This is by design. PDF content does not map cleanly to XLIFF `<trans-unit>`s, so OPP explicitly blocks it (case-insensitive guard, fix landed 2026-06-21 — see `src/opp/xliff/`).
 

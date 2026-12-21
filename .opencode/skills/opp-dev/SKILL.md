@@ -36,8 +36,8 @@ before pushing.
 ## Extending the MCP tool surface
 
 1. Tool function under `src/opp/mcp/tools/` + schema entry in
-   `src/opp/mcp/server.py::_TOOL_SCHEMAS` (the "9 tools" claim derives
-   from this list).
+   `src/opp/mcp/server.py::_TOOL_SCHEMAS` (the advertised tool list
+   derives from this list).
 2. Error envelope: raise `McpError` (see `src/opp/mcp/_errors.py`) —
    never return bare exceptions; the error codes are documented in
    `docs/API.md`.

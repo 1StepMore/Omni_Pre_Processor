@@ -14,7 +14,7 @@ cross-module orchestration; this file is for working **inside** OPP.
 > documents (DOCX/PPTX/PDF/HTML/EPUB/EML/MSG/images/…) into
 > standardized **Markdown + XLIFF + skeleton.zip** for downstream
 > translation and backfill. It accepts **16 input formats** and exposes
-> **9 MCP tools**.
+> **7 MCP tools**.
 
 > **Prerequisite:** Python >= 3.13. Verify with `python3 --version`.
 
@@ -83,11 +83,14 @@ make test           # runs uv run pytest tests/ -v
   set correctly; `MarkdownGenerator` dedup depends on it (E2E-75).
   Detail: [image-pipeline.md](docs/dev/image-pipeline.md).
 
-## MCP tools (9 total)
+## MCP tools (7 total)
 
 `extract_document`, `batch_extract`, `detect_format_tool`,
-`generate_markdown`, `generate_xliff`, `save_skeleton`, `validate_xliff`,
-`get_capabilities`, `ping`.
+`save_skeleton`, `ping`, `validate_xliff`, `get_capabilities`.
+
+`generate_markdown` / `generate_xliff` are folded into
+`extract_document` (`output_path`, `style_mapping`, `embed_images`);
+their Python functions stay importable for compatibility.
 
 Full per-tool parameters: [`docs/API.md`](docs/API.md). The suite-level
 [agent-pipeline-guide.md](https://github.com/1StepMore/e2e-test-suite/blob/main/docs/agent-pipeline-guide.md)

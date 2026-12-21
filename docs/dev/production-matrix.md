@@ -1,6 +1,6 @@
 # OPP production matrix — formats × extraction × MCP tools (issue OPP#112)
 
-Derived truth: input formats: **16** · MCP tools: **9** · extractor classes: **16**
+Derived truth: input formats: **16** · MCP tools: **7** · extractor classes: **16**
 （计数由 `scripts/coverage_matrix.py --check` 与源码派生值比对；
 `scripts/doc_inventory.py --check` 门禁 README/AGENTS 的对应声明。）
 
@@ -28,15 +28,13 @@ Derived truth: input formats: **16** · MCP tools: **9** · extractor classes: *
 | `youtube` | ⚠️ YouTubeExtractor | ⚠️ | 需网络 + `yt-dlp` 类下载器 |
 | `ipynb` | ⚠️ IPYNBExtractor | ⚠️ | 需可选包 `nbformat`；ImportError 时降级 |
 
-## MCP tools（9，全部被场景库覆盖 — 套件 coverage_audit 的 orf/opp 行）
+## MCP tools（7，全部被场景库覆盖 — 套件 coverage_audit 的 orf/opp 行）
 
 | 工具 | 能力域 | 矩阵关系 |
 |------|--------|----------|
-| `extract_document` | 单文档提取（全部 16 格式，MD/XLIFF/both） | 上表「提取」列的 MCP 面 |
+| `extract_document` | 单文档提取（全部 16 格式，MD/XLIFF/both；`output_path` / `style_mapping` / `embed_images` 覆盖原 generate_* 能力） | 上表「提取」列的 MCP 面 |
 | `batch_extract` | 目录批量提取 | 复用同一 extractor 注册表 |
 | `detect_format_tool` | 魔数格式检测 | 提取前置 |
-| `generate_markdown` | 生成 MD 产物 | MD 输出格式 |
-| `generate_xliff` | 生成 XLIFF 产物 | XLIFF 输出格式 |
 | `save_skeleton` | skeleton.zip 落盘（OPP#39/#92/#94 + EML） | ORF `apply_xliff` 的前置 |
 | `validate_xliff` | XLIFF 校验 | 质量面 |
 | `get_capabilities` | 运行时能力自述 | 本矩阵的机器源 |
