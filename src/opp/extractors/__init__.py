@@ -21,8 +21,6 @@ _EXPORTS: dict[str, str] = {
     "XMLExtractor": "opp.extractors.xml",
     "EmailExtractor": "opp.extractors.email",
     "ImageOCRExtractor": "opp.extractors.image_ocr",
-    "AudioExtractor": "opp.extractors.audio",
-    "VideoExtractor": "opp.extractors.video",
     "YouTubeExtractor": "opp.extractors.youtube",
     "IPYNBExtractor": "opp.extractors.ipynb",
 }
@@ -31,7 +29,6 @@ __all__ = ["ExtractorBase", *_EXPORTS]
 
 if TYPE_CHECKING:  # 让 mypy / IDE 仍能解析
     # 冗余别名 = 显式 re-export，ruff F401 不会误报未使用。
-    from opp.extractors.audio import AudioExtractor as AudioExtractor
     from opp.extractors.csv import CSVExtractor as CSVExtractor
     from opp.extractors.docx import DOCXExtractor as DOCXExtractor
     from opp.extractors.email import EmailExtractor as EmailExtractor
@@ -43,7 +40,6 @@ if TYPE_CHECKING:  # 让 mypy / IDE 仍能解析
     from opp.extractors.pdf import PDFExtractor as PDFExtractor
     from opp.extractors.pdf2html import PDF2HTMLExtractor as PDF2HTMLExtractor
     from opp.extractors.pptx import PPTXExtractor as PPTXExtractor
-    from opp.extractors.video import VideoExtractor as VideoExtractor
     from opp.extractors.xlsx import XLSXExtractor as XLSXExtractor
     from opp.extractors.xml import XMLExtractor as XMLExtractor
     from opp.extractors.youtube import YouTubeExtractor as YouTubeExtractor

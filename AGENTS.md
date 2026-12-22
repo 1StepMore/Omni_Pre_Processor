@@ -1,7 +1,7 @@
 # AGENTS.md — Omni_Pre_Processor (OPP)
 
 Developer + agent context for the **OPP** sub-repo. OPP is an **independent
-product** (16-format extraction → MD + XLIFF + skeleton.zip) that runs on its
+product** (14-format extraction → MD + XLIFF + skeleton.zip) that runs on its
 own — it does not depend on the suite repo to build, run, or test. The suite
 repo ([e2e-test-suite](https://github.com/1StepMore/e2e-test-suite)) is the
 orchestration + integration-verification layer and holds the one shared
@@ -13,7 +13,7 @@ cross-module orchestration; this file is for working **inside** OPP.
 > OPP is the first step of the Omni Suite pipeline. It extracts
 > documents (DOCX/PPTX/PDF/HTML/EPUB/EML/MSG/images/…) into
 > standardized **Markdown + XLIFF + skeleton.zip** for downstream
-> translation and backfill. It accepts **16 input formats** and exposes
+> translation and backfill. It accepts **14 input formats** and exposes
 > **7 MCP tools**.
 
 > **Prerequisite:** Python >= 3.13. Verify with `python3 --version`.

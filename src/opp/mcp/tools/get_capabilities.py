@@ -10,10 +10,10 @@ from opp.mcp._errors import McpError, mcp_error_boundary
 from opp.mcp.auth import check_auth
 from opp.mcp.rate_limiter import check_rate_limit
 
-# 16 input formats (must match opp/extractors/__init__.py)
+# 14 input formats (must match opp/extractors/__init__.py)
 _INPUT_FORMATS = [
     "docx", "pptx", "pdf", "xlsx", "csv", "json", "xml", "html",
-    "epub", "eml", "msg", "image", "audio", "video", "youtube", "ipynb",
+    "epub", "eml", "msg", "image", "youtube", "ipynb",
 ]
 
 # 7 MCP tools (this one included)
@@ -35,7 +35,7 @@ async def get_capabilities(
         success (bool): True
         content.module (str): "opp"
         content.version (str | None): OPP version (best-effort)
-        content.input_formats (list[str]): 16 input file formats
+        content.input_formats (list[str]): 14 input file formats
         content.output_formats (list[str]): ["md", "xliff"]
         content.tools (list[str]): 7 available MCP tool names
         content.degradations (list[str]): optional-dependency degradations

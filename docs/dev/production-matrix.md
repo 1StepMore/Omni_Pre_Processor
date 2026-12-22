@@ -1,6 +1,6 @@
 # OPP production matrix — formats × extraction × MCP tools (issue OPP#112)
 
-Derived truth: input formats: **16** · MCP tools: **7** · extractor classes: **16**
+Derived truth: input formats: **14** · MCP tools: **7** · extractor classes: **14**
 （计数由 `scripts/coverage_matrix.py --check` 与源码派生值比对；
 `scripts/doc_inventory.py --check` 门禁 README/AGENTS 的对应声明。）
 
@@ -23,8 +23,6 @@ Derived truth: input formats: **16** · MCP tools: **7** · extractor classes: *
 | `eml` | ✅ EmailExtractor | ✅ | 单 trans-unit（多段拆分见 OPP EML 轮）；skeleton（OPP EML 2026-10-27） |
 | `msg` | ⚠️ EmailExtractor（`_extract_msg`） | ⚠️ | 需可选包 `extract-msg`；缺省时该格式优雅跳过 |
 | `image` | ⚠️ ImageOCRExtractor | ⚠️ | OCR 依赖 `pytesseract` + tesseract 二进制；缺 Pillow/tesseract 时降级 |
-| `audio` | ⚠️ AudioExtractor | ⚠️ | 转写依赖外部转写栈（whisper 类）；缺省降级 |
-| `video` | ⚠️ VideoExtractor | ⚠️ | 音轨抽取 + 转写；依赖 ffmpeg 与转写栈 |
 | `youtube` | ⚠️ YouTubeExtractor | ⚠️ | 需网络 + `yt-dlp` 类下载器 |
 | `ipynb` | ⚠️ IPYNBExtractor | ⚠️ | 需可选包 `nbformat`；ImportError 时降级 |
 
@@ -32,7 +30,7 @@ Derived truth: input formats: **16** · MCP tools: **7** · extractor classes: *
 
 | 工具 | 能力域 | 矩阵关系 |
 |------|--------|----------|
-| `extract_document` | 单文档提取（全部 16 格式，MD/XLIFF/both；`output_path` / `style_mapping` / `embed_images` 覆盖原 generate_* 能力） | 上表「提取」列的 MCP 面 |
+| `extract_document` | 单文档提取（全部 14 格式，MD/XLIFF/both；`output_path` / `style_mapping` / `embed_images` 覆盖原 generate_* 能力） | 上表「提取」列的 MCP 面 |
 | `batch_extract` | 目录批量提取 | 复用同一 extractor 注册表 |
 | `detect_format_tool` | 魔数格式检测 | 提取前置 |
 | `save_skeleton` | skeleton.zip 落盘（OPP#39/#92/#94 + EML） | ORF `apply_xliff` 的前置 |

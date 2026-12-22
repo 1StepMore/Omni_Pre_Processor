@@ -4,7 +4,7 @@ OPP exposes 7 MCP tools (the Agent-facing surface):
 
 | Tool | Purpose |
 |------|---------|
-| `extract_document` | Extract content from a single document file. Supports all 16 input formats and returns Markdown and/or XLIFF; `output_path`, `style_mapping` and `embed_images` cover the former `generate_markdown` / `generate_xliff` capabilities. |
+| `extract_document` | Extract content from a single document file. Supports all 14 input formats and returns Markdown and/or XLIFF; `output_path`, `style_mapping` and `embed_images` cover the former `generate_markdown` / `generate_xliff` capabilities. |
 | `batch_extract` | Process multiple files in one request. |
 | `detect_format_tool` | Identify file format using magic bytes. |
 | `save_skeleton` | Save the skeleton.zip for an extracted document (required by ORF `apply-xliff`). |

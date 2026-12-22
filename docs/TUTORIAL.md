@@ -175,7 +175,7 @@ Flags used:
 
 ### 3.3 Expected runtime
 
-A 100-file mixed batch on a modern laptop takes 2–5 minutes. The first run is slow (Whisper model load for any audio, markitdown for YouTube, OCR for images); subsequent runs hit the content-addressed cache and finish in seconds.
+A 100-file mixed batch on a modern laptop takes 2–5 minutes. The first run is slow (markitdown for YouTube, OCR for images); subsequent runs hit the content-addressed cache and finish in seconds.
 
 ### 3.4 Check the report
 

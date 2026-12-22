@@ -215,20 +215,6 @@ Action subcommands (sugar for the flags below — the flags still work):
     )
 
     parser.add_argument(
-        "--asr-engine",
-        choices=["whisper"],
-        default=None,
-        help="ASR engine for audio files (default: whisper)"
-    )
-
-    parser.add_argument(
-        "--model-size",
-        choices=["tiny", "base", "small", "medium", "large-v3"],
-        default="tiny",
-        help="Whisper model size for ASR (default: tiny)"
-    )
-
-    parser.add_argument(
         "--config",
         type=Path,
         default=None,

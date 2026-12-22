@@ -47,7 +47,7 @@ jobs:
           uv pip install --python .venv/bin/python \
             openpyxl pandas chardet markdownify readability-lxml ebooklib \
             beautifulsoup4 docling extract-msg rapidocr-onnxruntime pytesseract \
-            Pillow faster-whisper 'markitdown[youtube]' pydub nbformat \
+            Pillow 'markitdown[youtube]' nbformat \
             pytest-timeout pytest-asyncio
 
       - name: Verify Python + opp import

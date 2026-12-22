@@ -52,8 +52,6 @@ opp [OPTIONS] FILE [FILE ...]
 | `-v, --verbose` | bool | `False` | Enable verbose logging. |
 | `--ocr-engine {tesseract,rapidocr}` | choice | (none) | OCR engine for image files. |
 | `--ocr-lang CODE` | string | (none) | Tesseract language code (`eng`, `chi_sim`, ...). |
-| `--asr-engine {whisper}` | choice | (none) | ASR engine for audio files. |
-| `--model-size {tiny,base,small,medium,large-v3}` | choice | `tiny` | Whisper model size. |
 | `--config PATH` | path | (none) | Path to config file (`config/default.yaml` by default; `opp_config.yaml` also accepted with deprecation warning). |
 | `--no-cache` | bool | `False` | Skip the `~/.omni_cache/opp/` cache check. |
 | `--clear-cache` | bool | `False` | Remove all cached OPP outputs and exit immediately. |
@@ -261,7 +259,7 @@ Magic-bytes file format detection (extension-agnostic).
 { "success": true, "content": { "format": "docx", "confidence": 1.0 } }
 ```
 
-`format` is one of: `docx`, `pptx`, `pdf`, `xlsx`, `csv`, `json`, `xml`, `html`, `epub`, `email`, `image`, `audio`, `video`, `ipynb`, `youtube`, `unknown`.
+`format` is one of: `docx`, `pptx`, `pdf`, `xlsx`, `csv`, `json`, `xml`, `html`, `epub`, `email`, `image`, `ipynb`, `youtube`, `unknown`.
 
 ---
 
@@ -365,7 +363,7 @@ Self-description tool. Returns the module's static capabilities, including the r
 |-------|------|----------|
 | `auth_token` | string | no |
 
-**Output schema (success)** — `content.input_formats` currently lists 16 values (`docx`, `pptx`, `pdf`, `xlsx`, `csv`, `json`, `xml`, `html`, `epub`, `eml`, `msg`, `image`, `audio`, `video`, `youtube`, `ipynb`); `content.tools` lists all seven MCP tools.
+**Output schema (success)** — `content.input_formats` currently lists 14 values (`docx`, `pptx`, `pdf`, `xlsx`, `csv`, `json`, `xml`, `html`, `epub`, `eml`, `msg`, `image`, `youtube`, `ipynb`); `content.tools` lists all seven MCP tools.
 
 ```json
 {
@@ -373,7 +371,7 @@ Self-description tool. Returns the module's static capabilities, including the r
   "content": {
     "module": "opp",
     "version": "0.9.1",
-    "input_formats": ["docx", "pptx", "pdf", "xlsx", "csv", "json", "xml", "html", "epub", "eml", "msg", "image", "audio", "video", "youtube", "ipynb"],
+    "input_formats": ["docx", "pptx", "pdf", "xlsx", "csv", "json", "xml", "html", "epub", "eml", "msg", "image", "youtube", "ipynb"],
     "output_formats": ["md", "xliff"],
     "tools": ["extract_document", "batch_extract", "detect_format_tool", "save_skeleton", "ping", "validate_xliff", "get_capabilities"]
   }
@@ -396,8 +394,6 @@ Self-description tool. Returns the module's static capabilities, including the r
 | `OMNI_CACHE_DIR` | CLI | Override the OPP cache root. | `~/.omni_cache/` |
 | `OPP_OCR_ENGINE` | CLI | `tesseract` or `rapidocr` (set by `--ocr-engine`). | (auto) |
 | `OPP_OCR_LANG` | CLI | Tesseract language. | `eng` |
-| `OPP_ASR_ENGINE` | CLI | `whisper`. | (auto) |
-| `OPP_MODEL_SIZE` | CLI | Whisper model size. | `tiny` |
 | `MCP_SHARED_SECRET` | MCP | If set, every tool call must pass `auth_token=<secret>`. | (disabled) |
 | `OMNI_TEST_FAKE_LLM` | All | Set by the Omni test suite to bypass LLM seams. | (off) |
 

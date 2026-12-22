@@ -420,8 +420,6 @@ class TestIssue139ExtractGuard:
             log_format=None,
             ocr_engine=None,
             ocr_lang=None,
-            asr_engine=None,
-            model_size=None,
         )
 
     @staticmethod

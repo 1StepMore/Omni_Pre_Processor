@@ -28,11 +28,10 @@ Document content extraction for DOCX, PPTX, PDF, XLSX, CSV, JSON, XML, HTML, EPU
 
 ## Features
 
-- **Multi-format extraction** - 16 input formats: DOCX, PPTX, PDF, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Image/OCR, Audio, Video, IPYNB, YouTube URL
+- **Multi-format extraction** - 14 input formats: DOCX, PPTX, PDF, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Image/OCR, IPYNB, YouTube URL
 - **Inline formatting tracking** - Bold, italic, underline, strikethrough preserved in XLIFF as `<bx>`/`<ex>` tags for downstream formatting restoration
 - **Image OCR** - Tesseract and RapidOCR with graceful fallback
 - **Email extraction** - EML (RFC 822) and MSG (Outlook) with attachment recursion
-- **Audio/Video transcription** - Whisper-based ASR
 - **Format auto-detection** - Magic bytes detection (extension not required)
 - **Resource management** - MD5 deduplication, UUID naming for images
 - **Floating image extraction** - Distinguishes `wp:anchor` (floating) from `wp:inline` drawings and carries `wp:positionH`/`wp:positionV` offsets in EMU units through `images.json` for downstream ORF reinjection
@@ -93,7 +92,6 @@ pip install -e ".[pdf]"
 | `[web]` | `pip install -e ".[web]"` | HTML 提取的 docling（AI）质量升级；`markdownify` / `readability-lxml` 已入核心依赖，无需 extra（#146） | ~2GB |
 | `[ocr]` | `pip install -e ".[ocr]"` | 图片 OCR（RapidOCR） | ~100MB |
 | `[youtube]` | `pip install -e ".[youtube]"` | YouTube `.url` 自动检测 | ~50MB |
-| `[audio]` | `pip install -e ".[audio]"` | 音频转录（Whisper） | ~2GB |
 
 - PDF 输入生成 XLIFF 已被正确拦截——此前 `format_type == "PDF"` 因大小写匹配错误从未生效，现已修复为 `"pdf"`。
 - `.url` 文件现在被自动检测为 YouTube 源（读取首行 URL 并匹配 YouTube 域名）。
@@ -519,10 +517,9 @@ executable scenario library. It now lives at
 useful as the rationale behind each scenario).
 
 What actually runs is `scenarios/opp/` in the suite repo: 16 scenarios
-covering 14 of the input formats (`docx, pptx, pdf, xlsx, csv, json, xml, html,
+covering all 14 input formats (`docx, pptx, pdf, xlsx, csv, json, xml, html,
 epub, eml, msg, image/ocr, ipynb, youtube`) plus two DOCX edge cases
-(malformed, missing part). **Audio and video have no scenario yet** — they are
-advertised by `get_capabilities.py` but not covered here. Fifteen scenarios
+(malformed, missing part). Fifteen scenarios
 are tier 1 (hermetic); the YouTube one is tier 3 because it reaches the
 network. Each executes the real OPP CLI and cites its threshold in
 `scenarios/STANDARDS.md`.

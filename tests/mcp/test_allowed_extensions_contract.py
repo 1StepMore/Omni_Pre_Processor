@@ -14,7 +14,7 @@ instead of being found by hand.
 Explicit exemptions (intentionally not MCP-exposed, do NOT "fix" by
 adding them to the whitelist without a security review):
 
-- ``MEDIA_EXEMPT`` — image/audio/video formats. Pre-existing policy:
+- ``MEDIA_EXEMPT`` — image formats. Pre-existing policy:
   the MCP surface does not accept raw media uploads.
 - ``NETWORK_EXEMPT`` — ``.url`` triggers outbound YouTube transcription
   (network + API side effects); intentionally not MCP-exposed.
@@ -30,7 +30,6 @@ from opp.mcp.security import PathValidator
 # Media formats: extractor-supported but intentionally MCP-blocked (pre-existing policy).
 MEDIA_EXEMPT: set[str] = {
     ".png", ".jpg", ".jpeg", ".tiff", ".bmp",
-    ".wav", ".mp3", ".mp4",
 }
 
 # Pseudo-formats with network side effects: intentionally MCP-blocked.
