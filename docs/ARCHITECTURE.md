@@ -27,7 +27,7 @@ For the operator-facing quickstart, see [README.md](../README.md). For the funct
                              ▼              ▼              ▼
                   ┌─────────────────┐ ┌──────────────┐ ┌────────────────┐
                   │   detector.py   │ │  extractors/ │ │resource_manager│
-                  │  FormatType enu │ │ 16 backends  │ │ MD5 + UUID     │
+                  │  FormatType enu │ │ 14 backends  │ │ MD5 + UUID     │
                   │ magic bytes     │ │ per format   │ │ image dedup    │
                   └─────────────────┘ └──────┬───────┘ └────────────────┘
                                              │
@@ -43,7 +43,7 @@ For the operator-facing quickstart, see [README.md](../README.md). For the funct
 
 External sub-packages used by the extractors:
   python-docx, python-pptx, pymupdf (optional `[pdf]` extra, AGPL), openpyxl,
-  beautifulsoup4, ebooklib, extract-msg, faster-whisper,
+  beautifulsoup4, ebooklib, extract-msg,
   markitdown[youtube-transcription], rapidocr-onnxruntime
 ```
 
@@ -75,7 +75,6 @@ A single `OPPPipeline.process_file(path)` call walks these stages in order:
    │   - slides[] (PPTX)  │      - EMAIL/EML → stdlib email + attachment recursion
    │   - warnings[]       │      - MSG → extract-msg (with header fallbacks)
    │   - metadata         │      - IMAGE → tesseract or rapidocr
-   │                      │      - AUDIO/VIDEO → faster-whisper
    │                      │      - IPYNB → nbformat
    │                      │      - YOUTUBE → markitdown youtube-transcription
    └──────┬───────────────┘
@@ -176,7 +175,7 @@ The CLI wraps this in `process_single_file()` (`src/opp/cli.py:312`) and additio
 
 ---
 
-## 4. Supported input formats (16)
+## 4. Supported input formats (14)
 
 Detection is magic-bytes-first, extension-fallback. Confidence 1.0 = magic-bytes match, 0.5 = extension-only.
 
@@ -194,10 +193,8 @@ Detection is magic-bytes-first, extension-fallback. Confidence 1.0 = magic-bytes
 | 10 | EML | `email` | `extractors/email.py` | RFC 822 headers | attachment recursion |
 | 11 | MSG | `email` | `extractors/email.py` | OLE compound (`D0CF11E0`) | via extract-msg |
 | 12 | Image | `image` | `extractors/image_ocr.py` | PNG/JPEG/TIFF/BMP magic | Tesseract or RapidOCR |
-| 13 | Audio | `audio` | `extractors/audio.py` | MP3/WAV/FLAC | faster-whisper ASR |
-| 14 | Video | `video` | `extractors/video.py` | MP4/MKV | ffmpeg + whisper |
-| 15 | IPYNB | `ipynb` | `extractors/ipynb.py` | `.ipynb` JSON shape | cells + outputs |
-| 16 | YouTube | `youtube` | `extractors/youtube.py` | URL match in `.url` file | markitdown youtube-transcription |
+| 13 | IPYNB | `ipynb` | `extractors/ipynb.py` | `.ipynb` JSON shape | cells + outputs |
+| 14 | YouTube | `youtube` | `extractors/youtube.py` | URL match in `.url` file | markitdown youtube-transcription |
 
 `.url` files (Windows Internet Shortcut) are auto-detected as YouTube: the detector reads the first line and matches against `YOUTUBE_URL_PATTERN` in `detector.py:7-9`.
 

@@ -163,11 +163,6 @@ def process_single_file(
         if args.ocr_lang:
             os.environ["OPP_OCR_LANG"] = args.ocr_lang
 
-        if args.asr_engine:
-            os.environ["OPP_ASR_ENGINE"] = args.asr_engine
-        if args.model_size:
-            os.environ["OPP_MODEL_SIZE"] = args.model_size
-
         # PDF + html/both: use PDF2HTMLExtractor directly (before process_file)
         if args.target_format in ("html", "both") and file_path.suffix.lower() == ".pdf":
             from opp.extractors.pdf2html import PDF2HTMLExtractor

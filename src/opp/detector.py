@@ -28,8 +28,6 @@ class FormatType(Enum):
     EPUB = "epub"
     EMAIL = "email"
     IMAGE = "image"
-    AUDIO = "audio"
-    VIDEO = "video"
     IPYNB = "ipynb"
     YOUTUBE = "youtube"
     UNKNOWN = "unknown"
@@ -193,36 +191,6 @@ def detect_format(path: Path | str) -> tuple[FormatType, float]:
     # Image format detection
     if ext in IMAGE_EXTENSIONS:
         return (FormatType.IMAGE, 1.0)
-
-    # WAV audio detection: RIFF header + WAVE form type at bytes 8-11
-    try:
-        with open(path, "rb") as f:
-            header = f.read(12)
-            if header.startswith(b"RIFF") and header[8:12] == b"WAVE":
-                return (FormatType.AUDIO, 1.0)
-    except Exception as e:
-        logger.warning(f"AUDIO detection failed: {e}")
-
-    # MP3 audio detection: ID3 prefix (ID3v2) or bytes 0-2 match ID3v2 pattern
-    try:
-        with open(path, "rb") as f:
-            header = f.read(3)
-            if header.startswith(b"ID3") or (len(header) >= 2 and header[0] in (0xFF,) and header[1] in (0xE0, 0xE1, 0xE2, 0xE3, 0xE4, 0xE5, 0xE6, 0xE7, 0xE8, 0xE9, 0xEA, 0xEB, 0xEC, 0xED, 0xEE, 0xEF, 0xF0, 0xF1, 0xF2, 0xF3, 0xF4, 0xF5, 0xF6, 0xF7, 0xF8, 0xF9, 0xFA, 0xFB, 0xFC, 0xFD, 0xFE, 0xFF)):
-                ext = path.suffix.lower()
-                if ext in (".mp3", ".mp2", ".mp1"):
-                    return (FormatType.AUDIO, 1.0)
-                return (FormatType.AUDIO, 0.8)
-    except Exception as e:
-        logger.warning(f"MP3 detection failed: {e}")
-
-    # MP4 video detection: ftyp box at start (bytes 4-7 = "ftyp")
-    try:
-        with open(path, "rb") as f:
-            header = f.read(12)
-            if header[4:8] == b"ftyp":
-                return (FormatType.VIDEO, 1.0)
-    except Exception as e:
-        logger.warning(f"VIDEO detection failed: {e}")
 
     # IPYNB detection: extension + JSON structure with ipynb nbformat mimetype
     if ext == ".ipynb":

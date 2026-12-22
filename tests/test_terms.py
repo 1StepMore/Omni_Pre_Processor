@@ -131,8 +131,6 @@ class TestTermsJsonFromExtract:
             target_lang="zh",
             ocr_engine=None,
             ocr_lang=None,
-            asr_engine=None,
-            model_size=None,
             log_format=None,
             resource_dir=tmp_path / "resources",
         )

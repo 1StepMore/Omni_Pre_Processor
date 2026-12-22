@@ -1,6 +1,6 @@
 name: opp
 version: 1.0.0
-description: Document content extraction for DOCX, PPTX, PDF, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Image OCR, Audio/Video transcription
+description: Document content extraction for DOCX, PPTX, PDF, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Image OCR
 author: OPP Team
 provides_tools:
   - opp_extract

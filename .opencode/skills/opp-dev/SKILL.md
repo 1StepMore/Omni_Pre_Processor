@@ -12,12 +12,12 @@ before pushing.
 ## Adding a new input format (a new extractor)
 
 1. **Extractor**: `src/opp/extractors/<fmt>.py` — subclass
-   `ExtractorBase` (see the existing 16 in
+   `ExtractorBase` (see the existing 14 in
    `src/opp/extractors/__init__.py::__all__`); return
    `ExtractionResult` (MD content + optional skeleton artifacts).
 2. **Registration**: add the class to `__all__` AND to
    `_INPUT_FORMATS` in `src/opp/mcp/tools/get_capabilities.py` —
-   the doc gate derives "16 input formats" from that list and the
+   the doc gate derives "14 input formats" from that list and the
    coverage matrix derives its row set from the same source.
 3. **Optional dependency**: if the format needs an optional package or
    external binary (the `msg` / `ipynb` / OCR pattern — ImportError →

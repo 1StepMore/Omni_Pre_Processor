@@ -1,6 +1,6 @@
 ---
 name: opp-extract
-description: Extract content from documents (DOCX, PPTX, PDF, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Images with OCR, Audio/Video transcription, YouTube). Converts documents to markdown or XLIFF for translation workflows.
+description: Extract content from documents (DOCX, PPTX, PDF, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Images with OCR, YouTube). Converts documents to markdown or XLIFF for translation workflows.
 mcp:
   opp:
     command: uvx
@@ -20,7 +20,6 @@ Use OPP when you need to extract content from documents.
 - Converting documents to markdown for analysis
 - Generating XLIFF files for translation
 - OCR on scanned documents or images
-- Transcribing audio/video to text
 - Extracting tables from spreadsheets
 - Processing email attachments recursively
 

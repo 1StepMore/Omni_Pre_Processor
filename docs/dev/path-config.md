@@ -46,8 +46,8 @@ checks:
 2. Path is not a symlink pointing outside the allowlist
 3. Path is not in `BLOCKED_EXTENSIONS` (executables: `.exe .bat .sh
    .ps1 .vbs .js`)
-4. Path is in `ALLOWED_EXTENSIONS` (md, docx, pptx, xliff, xlf, xml,
-   html, odt, epub, zip, plus image/audio formats)
+4. Path is in `ALLOWED_EXTENSIONS` (md, docx, pptx, pdf, xliff, xlf, xml,
+   html, htm, odt, epub, zip, txt, xlsx, csv, tsv, json, eml, msg, ipynb)
 5. File size ≤ `max_file_size_bytes`
 
 **To add a new input format**: edit

@@ -83,11 +83,6 @@ ocr = [
     "pillow>=10.0.0",
 ]
 youtube = ["markitdown[youtube-transcription]>=0.0.1"]
-audio = [
-    "faster-whisper>=1.0.0,<2.0.0",
-    "pydub>=0.23.0",
-    "torch>=2.0.0",
-]
 notebook = [
     "nbformat>=5.0.0",
 ]
@@ -102,7 +97,7 @@ mcp = [
     "pyyaml>=5.0.0",
 ]
 all = [
-    "markitdown[audio,notebook,office,web,email,ocr,mcp,youtube]",
+    "markitdown[notebook,office,web,email,ocr,mcp,youtube]",
     "pymupdf>=1.27.0",
 ]
 
@@ -114,7 +109,7 @@ all = [
 #   mcp/pyyaml pair that tests/mcp/* and friends import at collection
 #   time — the ci.yml comment documents the same ".[dev,mcp]" pairing). A bare
 #   `uv sync` does NOT guarantee the whole suite collects: format-specific
-#   extras (office/web/email/ocr/audio/notebook/youtube) still require
+#   extras (office/web/email/ocr/notebook/youtube) still require
 #   `uv sync --all-extras` or the matching extra installed. Zero new packages
 #   beyond pytest-asyncio (#153): every other entry below is already resolved
 #   in uv.lock via the extras above. Keep the lists in lockstep when either

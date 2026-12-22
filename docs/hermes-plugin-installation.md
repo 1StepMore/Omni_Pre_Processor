@@ -176,7 +176,6 @@ OPP supplements Hermes built-in extractors. Think of it as a specialized tool th
 | EML | No | Yes |
 | MSG | No | Yes |
 | Images (OCR) | No | Yes |
-| Audio/Video | No | Yes |
 | YouTube URL | No | Yes |
 
 ## Decision Framework

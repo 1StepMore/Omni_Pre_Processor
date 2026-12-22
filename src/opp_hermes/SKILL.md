@@ -1,6 +1,6 @@
 ---
 name: opp-hermes
-description: OPP document extraction integration for Hermes agents. Use opp_extract tool for formats beyond Hermes built-in extractors (DOCX, PPTX, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Images with OCR, Audio/Video transcription). OPP supplements Hermes built-in pymupdf and marker-pdf extractors.
+description: OPP document extraction integration for Hermes agents. Use opp_extract tool for formats beyond Hermes built-in extractors (DOCX, PPTX, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Images with OCR). OPP supplements Hermes built-in pymupdf and marker-pdf extractors.
 ---
 
 # OPP Hermes Integration
@@ -13,7 +13,7 @@ OPP supplements Hermes built-in extractors. Think of it as a specialized tool th
 
 ```
 Hermes built-in extractors: PDF (pymupdf, marker-pdf)
-OPP: Everything else (DOCX, PPTX, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Images, Audio/Video)
+OPP: Everything else (DOCX, PPTX, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Images)
 ```
 
 ## When to Use OPP vs Built-in Extractors
@@ -32,7 +32,6 @@ OPP: Everything else (DOCX, PPTX, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Im
 | EML | No | Yes |
 | MSG | No | Yes |
 | Images (OCR) | No | Yes |
-| Audio/Video | No | Yes |
 | YouTube URL | No | Yes |
 
 ## Decision Framework
@@ -106,4 +105,4 @@ for the full decision tree.
 
 ## Supported Formats
 
-DOCX, PPTX, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Images (OCR), Audio/Video transcription, YouTube URL
+DOCX, PPTX, XLSX, CSV, JSON, XML, HTML, EPUB, EML, MSG, Images (OCR), YouTube URL

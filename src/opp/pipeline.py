@@ -15,7 +15,6 @@ from opp.utils.images_json import generate_images_json
 
 if TYPE_CHECKING:  # OPP#188: 只给 mypy/IDE 看；真身在使用点内部导入
     # 冗余别名 = 显式 re-export，ruff F401 不会误报未使用。
-    from opp.extractors.audio import AudioExtractor as AudioExtractor
     from opp.extractors.csv import CSVExtractor as CSVExtractor
     from opp.extractors.docx import DOCXExtractor as DOCXExtractor
     from opp.extractors.email import AttachmentHandler as AttachmentHandler
@@ -27,7 +26,6 @@ if TYPE_CHECKING:  # OPP#188: 只给 mypy/IDE 看；真身在使用点内部导�
     from opp.extractors.json import JSONExtractor as JSONExtractor
     from opp.extractors.pdf2html import PDF2HTMLExtractor as PDF2HTMLExtractor
     from opp.extractors.pptx import PPTXExtractor as PPTXExtractor
-    from opp.extractors.video import VideoExtractor as VideoExtractor
     from opp.extractors.xlsx import XLSXExtractor as XLSXExtractor
     from opp.extractors.xml import XMLExtractor as XMLExtractor
     from opp.extractors.youtube import YouTubeExtractor as YouTubeExtractor
@@ -96,7 +94,6 @@ class OPPPipeline:
         loaded once a pipeline is actually constructed.
         """
         from opp.extractors import (
-            AudioExtractor,
             CSVExtractor,
             DOCXExtractor,
             EPUBExtractor,
@@ -106,7 +103,6 @@ class OPPPipeline:
             ImageOCRExtractor,
             JSONExtractor,
             PPTXExtractor,
-            VideoExtractor,
             XLSXExtractor,
             XMLExtractor,
             YouTubeExtractor,
@@ -125,8 +121,6 @@ class OPPPipeline:
             FormatType.EPUB: EPUBExtractor(),
             FormatType.EMAIL: EmailExtractor(),
             FormatType.IMAGE: ImageOCRExtractor(),
-            FormatType.AUDIO: AudioExtractor(),
-            FormatType.VIDEO: VideoExtractor(),
             FormatType.IPYNB: IPYNBExtractor(),
             FormatType.YOUTUBE: YouTubeExtractor(),
         }
