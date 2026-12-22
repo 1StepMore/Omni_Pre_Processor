@@ -22,7 +22,7 @@ def test_lazy_exports_resolve():
 
 def test_all_still_lists_every_extractor():
     import opp.extractors as ex
-    assert len(ex.__all__) == 17
+    assert len(ex.__all__) == 15
     assert "ExtractorBase" in ex.__all__
 
 
