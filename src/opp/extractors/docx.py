@@ -35,6 +35,196 @@ CHINESE_HEADING_PATTERNS = [
     re.compile(r'^[一二三四五六七八九十]+、'),         # 一、二、三、 (without digits)
 ]
 
+_W_NS = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+
+_CN_DIGITS = "零一二三四五六七八九"
+_ROMAN_TABLE = (
+    (1000, "m"), (900, "cm"), (500, "d"), (400, "cd"),
+    (100, "c"), (90, "xc"), (50, "l"), (40, "xl"),
+    (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i"),
+)
+
+
+def _int_to_chinese(value: int) -> str:
+    """Format an integer as ``chineseCounting`` (1 -> 一, 12 -> 十二)."""
+    if value <= 0:
+        return str(value)
+    if value < 10:
+        return _CN_DIGITS[value]
+    if value < 20:
+        return "十" + (_CN_DIGITS[value % 10] if value % 10 else "")
+    if value < 100:
+        return _CN_DIGITS[value // 10] + "十" + (_CN_DIGITS[value % 10] if value % 10 else "")
+    if value < 1000:
+        head = _CN_DIGITS[value // 100] + "百"
+        rest = value % 100
+        if rest == 0:
+            return head
+        if rest < 10:
+            return head + "零" + _CN_DIGITS[rest]
+        return head + _int_to_chinese(rest)
+    head = _CN_DIGITS[value // 1000] + "千"
+    rest = value % 1000
+    if rest == 0:
+        return head
+    if rest < 100:
+        return head + "零" + _int_to_chinese(rest)
+    return head + _int_to_chinese(rest)
+
+
+def _int_to_letter(value: int) -> str:
+    """Format an integer as alphabetic numbering (1 -> a, 27 -> aa)."""
+    if value <= 0:
+        return str(value)
+    out = ""
+    while value > 0:
+        value, rem = divmod(value - 1, 26)
+        out = chr(ord("a") + rem) + out
+    return out
+
+
+def _int_to_roman(value: int) -> str:
+    if value <= 0:
+        return str(value)
+    out = []
+    for amount, symbol in _ROMAN_TABLE:
+        while value >= amount:
+            out.append(symbol)
+            value -= amount
+    return "".join(out)
+
+
+def _format_list_number(value: int, num_fmt: str) -> str:
+    """Render one numbering counter per a Word ``w:numFmt`` value."""
+    if num_fmt in (None, "", "decimal"):
+        return str(value)
+    if num_fmt == "decimalZero":
+        return f"{value:02d}"
+    if num_fmt in ("chineseCounting", "chineseCountingThousand", "chineseCountingLegal"):
+        return _int_to_chinese(value)
+    if num_fmt == "lowerLetter":
+        return _int_to_letter(value)
+    if num_fmt == "upperLetter":
+        return _int_to_letter(value).upper()
+    if num_fmt == "lowerRoman":
+        return _int_to_roman(value)
+    if num_fmt == "upperRoman":
+        return _int_to_roman(value).upper()
+    if num_fmt == "none":
+        return ""
+    return str(value)
+
+
+class DocxNumberingResolver:
+    """Replay Word automatic list numbering (``w:numPr``) into visible prefixes.
+
+    Word does not store the visible list prefix (``一、`` / ``（一）`` / ``2.``) in
+    the run text: the paragraph only references ``w:numId`` + ``w:ilvl`` and the
+    layout engine generates the prefix from ``word/numbering.xml``. Reading
+    ``w:t`` alone therefore drops it, so an extracted paragraph that should read
+    ``（一）走出去…`` comes out as ``走出去…`` (OPP#228). This resolver tracks the
+    counters exactly as Word does and returns the prefix to prepend.
+    """
+
+    def __init__(self, numbering_xml: bytes | None):
+        self._abstracts: dict[str, dict[int, tuple[int, str, str]]] = {}
+        self._nums: dict[str, str] = {}
+        self._counters: dict[tuple[str, int], int] = {}
+        if not numbering_xml:
+            return
+        try:
+            root = etree.fromstring(numbering_xml)
+        except etree.XMLSyntaxError:
+            return
+        w = _W_NS
+        for abstract in root.findall(f"{w}abstractNum"):
+            abstract_id = abstract.get(f"{w}abstractNumId")
+            if abstract_id is None:
+                continue
+            levels: dict[int, tuple[int, str, str]] = {}
+            for lvl in abstract.findall(f"{w}lvl"):
+                try:
+                    ilvl = int(lvl.get(f"{w}ilvl"))
+                except (TypeError, ValueError):
+                    continue
+                start_el = lvl.find(f"{w}start")
+                start = 1
+                if start_el is not None and start_el.get(f"{w}val") is not None:
+                    try:
+                        start = int(start_el.get(f"{w}val"))
+                    except (TypeError, ValueError):
+                        start = 1
+                fmt_el = lvl.find(f"{w}numFmt")
+                num_fmt = (fmt_el.get(f"{w}val") if fmt_el is not None else None) or "decimal"
+                text_el = lvl.find(f"{w}lvlText")
+                lvl_text = (text_el.get(f"{w}val") if text_el is not None else None) or ""
+                levels[ilvl] = (start, num_fmt, lvl_text)
+            self._abstracts[abstract_id] = levels
+        for num in root.findall(f"{w}num"):
+            num_id = num.get(f"{w}numId")
+            abstract_ref = num.find(f"{w}abstractNumId")
+            if num_id is None or abstract_ref is None:
+                continue
+            self._nums[num_id] = abstract_ref.get(f"{w}val") or ""
+
+    def prefix(self, num_id: str | None, ilvl: int | None) -> str:
+        """Return the visible prefix for the next item of ``(num_id, ilvl)``."""
+        if not num_id or num_id == "0" or ilvl is None:
+            return ""
+        abstract_id = self._nums.get(num_id)
+        if abstract_id is None:
+            return ""
+        levels = self._abstracts.get(abstract_id)
+        if not levels or ilvl not in levels:
+            return ""
+
+        start, _fmt, lvl_text = levels[ilvl]
+        key = (num_id, ilvl)
+        self._counters[key] = self._counters[key] + 1 if key in self._counters else start
+        for deeper in [k for k in self._counters if k[0] == num_id and k[1] > ilvl]:
+            del self._counters[deeper]
+
+        def _replace(match: "re.Match[str]") -> str:
+            level = int(match.group(1)) - 1
+            value = self._counters.get((num_id, level))
+            if value is None:
+                return ""
+            level_fmt = levels.get(level, (start, _fmt, lvl_text))[1]
+            return _format_list_number(value, level_fmt)
+
+        return re.sub(r"%([1-9])", _replace, lvl_text)
+
+
+def _paragraph_numpr(p_elem: Any) -> tuple[str | None, int | None]:
+    """Return ``(numId, ilvl)`` from a ``w:p`` element, or ``(None, None)``."""
+    p_pr = p_elem.find(f"{_W_NS}pPr")
+    if p_pr is None:
+        return None, None
+    num_pr = p_pr.find(f"{_W_NS}numPr")
+    if num_pr is None:
+        return None, None
+    num_id_el = num_pr.find(f"{_W_NS}numId")
+    ilvl_el = num_pr.find(f"{_W_NS}ilvl")
+    num_id = num_id_el.get(f"{_W_NS}val") if num_id_el is not None else None
+    ilvl = None
+    if ilvl_el is not None:
+        try:
+            ilvl = int(ilvl_el.get(f"{_W_NS}val"))
+        except (TypeError, ValueError):
+            ilvl = None
+    return num_id, ilvl
+
+
+def _read_numbering_xml(input_path: Path) -> bytes | None:
+    """Read ``word/numbering.xml`` from a DOCX package, or ``None``."""
+    try:
+        with zipfile.ZipFile(input_path) as zf:
+            if "word/numbering.xml" in zf.namelist():
+                return zf.read("word/numbering.xml")
+    except (zipfile.BadZipFile, KeyError, OSError):
+        return None
+    return None
+
 
 def _parse_position_value(pos_elem: Any) -> int:
     """Read a numeric offset from a wp:positionH/wp:positionV element.
@@ -100,7 +290,15 @@ class DOCXExtractor(ExtractorBase):
 
         paragraphs: list[ParagraphData] = []
         tables: list[TableData] = []
+        # Interleaved position of each TOP-LEVEL table (ordinal -> position),
+        # so table-cell XLIFF units can be emitted in document order (OPP#228).
+        table_positions: list[int] = []
         position = 0
+
+        # Word auto-numbering: visible list prefixes (一、/ （一）/ 2.) live in
+        # word/numbering.xml, not in w:t. Replay the counters so the extracted
+        # text keeps the original numbering sequence (OPP#228).
+        numbering = DocxNumberingResolver(_read_numbering_xml(input_path))
 
         body_children = list(doc.element.body)
         p_body_index = 0  # sequential counter for w:p elements among body children
@@ -139,6 +337,14 @@ class DOCXExtractor(ExtractorBase):
                     level = self._detect_chinese_heading_level(text)
 
                 runs = self.extract_runs(para)
+
+                # Prepend the auto-number AFTER heading detection so the
+                # detected level still keys off the raw text.
+                prefix = numbering.prefix(*_paragraph_numpr(child))
+                if prefix:
+                    text = prefix + text
+                    runs.insert(0, RunData(text=prefix))
+
                 para_idx_in_body = p_body_index
                 p_body_index += 1
 
@@ -159,6 +365,7 @@ class DOCXExtractor(ExtractorBase):
                 table_data = self._parse_table(tbl, position=position)
                 if table_data.headers or table_data.rows:
                     tables.append(table_data)
+                    table_positions.append(position)
                     position += 1
 
         # Append text box paragraphs (tagged with [TextBox] style)
@@ -175,7 +382,9 @@ class DOCXExtractor(ExtractorBase):
         para_index_map = self._build_paragraph_index_map(doc)
         images = self.extract_images(doc, input_path, para_index_map)
 
-        table_cells = self._extract_table_cells(doc.element.body, w_ns)
+        table_cells = self._extract_table_cells(
+            doc.element.body, w_ns, table_positions=table_positions
+        )
 
         skeleton_bytes: bytes | None = None
         skeleton_files: list[str] | None = None
@@ -536,7 +745,12 @@ class DOCXExtractor(ExtractorBase):
 
         return TableData(headers=headers, rows=rows, position=position)
 
-    def _extract_table_cells(self, body_elem: Any, w_ns: str) -> list[TableCellData]:
+    def _extract_table_cells(
+        self,
+        body_elem: Any,
+        w_ns: str,
+        table_positions: list[int] | None = None,
+    ) -> list[TableCellData]:
         """Return every non-empty table cell as a translatable ``TableCellData``.
 
         Tables are indexed in document order over the whole body, nested
@@ -555,6 +769,12 @@ class DOCXExtractor(ExtractorBase):
         ``w:p`` list. An empty paragraph still consumes an index but emits no
         unit, so ``[P0, "", P2]`` yields ``para_index`` 0 and 2. A single
         paragraph (or an all-empty cell) keeps the legacy bare unit / no unit.
+
+        ``table_positions`` maps a TOP-LEVEL table ordinal to its interleaved
+        document position. When given, each cell carries that position so the
+        XLIFF generator can emit it in document order instead of appending every
+        table at the end (OPP#228). Cells of a nested table inherit the position
+        of the nearest top-level ancestor table.
         """
         tbl_tag = f"{w_ns}tbl"
         tr_tag = f"{w_ns}tr"
@@ -563,9 +783,25 @@ class DOCXExtractor(ExtractorBase):
         t_tag = f"{w_ns}t"
         txbx_tag = f"{w_ns}txbxContent"
 
+        direct_tbls = [c for c in body_elem if c.tag == tbl_tag]
+
+        def _table_position(tbl: Any) -> int | None:
+            if not table_positions:
+                return None
+            node = tbl
+            while node is not None and node.getparent() is not body_elem:
+                node = node.getparent()
+            if node is None:
+                return None
+            for ordinal, direct in enumerate(direct_tbls):
+                if direct is node:
+                    return table_positions[ordinal] if ordinal < len(table_positions) else None
+            return None
+
         per_paragraph = is_table_paragraph_units_enabled()
         cells: list[TableCellData] = []
         for table_index, tbl in enumerate(body_elem.iter(tbl_tag)):
+            cell_position = _table_position(tbl)
             for row, tr in enumerate(tbl.findall(tr_tag)):
                 for col, tc in enumerate(tr.findall(tc_tag)):
                     # NOTE: this is the RAW direct-child list ORF enumerates
@@ -592,6 +828,7 @@ class DOCXExtractor(ExtractorBase):
                                 col=col,
                                 text=para_text,
                                 para_index=raw_index,
+                                position=cell_position,
                             ))
                         continue
 
@@ -602,6 +839,7 @@ class DOCXExtractor(ExtractorBase):
                             row=row,
                             col=col,
                             text=text,
+                            position=cell_position,
                         ))
         return cells
 

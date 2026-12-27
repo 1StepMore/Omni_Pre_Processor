@@ -68,6 +68,11 @@ class TableCellData:
     col: int
     text: str
     para_index: int | None = None
+    # Interleaved document position of the owning table (OPP#228). When set,
+    # the XLIFF generator emits this cell in document order instead of
+    # appending every table after all paragraphs. ``None`` (the default, e.g.
+    # HTML/PPTX) keeps the legacy append-at-end behaviour.
+    position: int | None = None
 
 
 @dataclass
