@@ -437,7 +437,15 @@ class XLIFFFileGenerator:
         # ``id`` is only a unique, gapless key; it is NOT positional and may
         # skip along with filtered paragraphs. ``non_body_N`` IS positional
         # data and must come from the enumerate index below.
-        unit_id = 0
+        #
+        # OPP#228: units are collected with a document-order sort key and only
+        # numbered after sorting. Table cells whose extractor recorded a
+        # ``position`` (DOCX) are emitted where the table sits in the document;
+        # cells without one (HTML/PPTX) keep the legacy append-at-end order.
+        # This keeps a flat read of the XLIFF source in reading order instead
+        # of detaching every table to the end.
+        entries: list[tuple[float, int, int, XLIFFTransUnit]] = []
+        order = 0
         for idx, para in enumerate(result.paragraphs):
             # Skip exactly the paragraphs the extractor recorded as a real
             # table's markdown rendering: not DOM text nodes, so ORF can never
@@ -476,22 +484,20 @@ class XLIFFFileGenerator:
                 # filtered counter.
                 resname = f"non_body_{idx}"
 
-            unit_id += 1
             unit = XLIFFTransUnit(
-                id=str(unit_id),
+                id="",
                 source=source,
                 source_language=source_lang,
                 inline_elements=inline_elements,
                 resname=resname,
             )
-            generator.add_unit(unit)
+            entries.append((float(para.position), 0, order, unit))
+            order += 1
 
-        # Table cells become their own trans-units, continuing the paragraph
-        # ids (1-based, gapless). A cell whose source holds several paragraphs
-        # is collapsed by the extractor into ONE unit whose text is the
-        # paragraph texts joined with "\n".
+        # Table cells become their own trans-units. A cell whose source holds
+        # several paragraphs is collapsed by the extractor into ONE unit whose
+        # text is the paragraph texts joined with "\n".
         for cell in table_cells:
-            unit_id += 1
             # Appended only when the extractor set para_index; the generator
             # must never read the env flag (policy lives in the extractor, and
             # this resname is the OPP<->ORF coupling contract).
@@ -499,11 +505,20 @@ class XLIFFFileGenerator:
             if cell.para_index is not None:
                 resname = f"{resname}_para{cell.para_index}"
             unit = XLIFFTransUnit(
-                id=str(unit_id),
+                id="",
                 source=cell.text,
                 source_language=source_lang,
                 resname=resname,
             )
+            cell_position = getattr(cell, "position", None)
+            sort_position = float(cell_position) if cell_position is not None else float("inf")
+            entries.append((sort_position, 1, order, unit))
+            order += 1
+
+        # Assign gapless 1-based ids in final (document) order.
+        entries.sort(key=lambda entry: (entry[0], entry[1], entry[2]))
+        for unit_id, (_pos, _kind, _order, unit) in enumerate(entries, start=1):
+            unit.id = str(unit_id)
             generator.add_unit(unit)
 
         return generator
