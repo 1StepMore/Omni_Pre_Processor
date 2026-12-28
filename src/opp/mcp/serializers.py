@@ -20,9 +20,20 @@ from opp.utils.dataclasses import (
 logger = logging.getLogger(__name__)
 
 
-def _error_object(code: str, message: str) -> dict[str, str]:
-    """Build the standard ``{code, message}`` error object (T-07)."""
-    return {"code": code, "message": message}
+def _error_object(code: str, message: str) -> dict[str, Any]:
+    """Build the standard error object (T-07) with §1.6 additive fields.
+
+    Keeps the legacy ``code`` / ``message`` pair and adds ``fix_hint`` /
+    ``retryable`` (OPP#230). Never embeds exception text.
+    """
+    from opp.errors_contract import fix_hint_for, retryable_for
+
+    return {
+        "code": code,
+        "message": message,
+        "fix_hint": fix_hint_for(code),
+        "retryable": retryable_for(code),
+    }
 
 
 def _serialize_paragraph(paragraph: ParagraphData) -> dict[str, Any]:

@@ -326,20 +326,45 @@ def _build_json_payload(stats: dict) -> dict:
     return payload
 
 
+def _error_object(code: str, message: str, hint: str | None = None) -> dict:
+    """Build the ``error`` object shared by every CLI error exit.
+
+    ``message`` must be a fixed, caller-safe string: it must never embed
+    ``str(exc)``, filesystem paths, or other implementation detail (issue #82).
+
+    §1.6 additive contract fields (existing ``code`` / ``message`` unchanged):
+
+    - ``fix_hint``: actionable, non-empty hint. An explicit ``hint`` argument
+      wins; otherwise looks up ``FIX_HINTS`` by ``code``; unknown codes get a
+      non-empty fallback.
+    - ``retryable``: bool from ``RETRYABLE``; unknown codes default to ``False``.
+
+    The legacy ``hint`` field keeps its exact semantics: present only when an
+    explicit ``hint`` is supplied.
+    """
+    from opp.errors_contract import fix_hint_for, retryable_for
+
+    error: dict = {
+        "code": code,
+        "message": message,
+        "fix_hint": fix_hint_for(code, hint),
+        "retryable": retryable_for(code),
+    }
+    if hint:
+        error["hint"] = hint
+    return error
+
+
 def _error_payload(code: str, message: str, hint: str | None = None) -> dict:
     """Build the failure envelope emitted on stdout under ``--json``.
 
     Single formatting site for every CLI error envelope so the shape
-    ``{success, error: {code, message}, warnings}`` is defined exactly once.
-    ``message`` must be a fixed, caller-safe string: it must never embed
-    ``str(exc)``, filesystem paths, or other implementation detail (issue #82).
+    ``{success, error: {code, message, fix_hint, retryable}, warnings}`` is
+    defined exactly once. See :func:`_error_object` for the §1.6 fields.
     """
-    error: dict = {"code": code, "message": message}
-    if hint:
-        error["hint"] = hint
     return {
         "success": False,
-        "error": error,
+        "error": _error_object(code, message, hint),
         "warnings": [],
     }
 
@@ -594,7 +619,13 @@ def main(argv: list[str] | None = None) -> int:
             schema_valid, schema_errors = validator.validate_schema(raw_bytes)
             tu_valid, tu_warnings, tu_errors = validator.validate_trans_units(raw_bytes)
         except Exception as e:  # expected: surface validation failure as structured JSON + exit 2
-            print(_json.dumps({"success": False, "error": {"code": "OPP_VALIDATE_FAILED", "message": str(e)}}, indent=2), file=sys.stderr)
+            print(
+                _json.dumps(
+                    {"success": False, "error": _error_object("OPP_VALIDATE_FAILED", str(e))},
+                    indent=2,
+                ),
+                file=sys.stderr,
+            )
             return 2
         result = {
             "success": True,

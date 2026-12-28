@@ -210,14 +210,25 @@ def _format_error_response(exc: Exception) -> dict:
     Always includes the new nested ``error: {code, message}`` AND the
     backward-compat flat ``error_code`` field for one release cycle.
     """
+    from opp.errors_contract import fix_hint_for, retryable_for
+
     if isinstance(exc, McpError):
         code = exc.code
         msg = exc.message
+        fix_hint = fix_hint_for(code)
+        retryable = retryable_for(code)
         resp: dict[str, Any] = {
             "success": False,
-            "error": {"code": code, "message": msg},
+            "error": {
+                "code": code,
+                "message": msg,
+                "fix_hint": fix_hint,
+                "retryable": retryable,
+            },
             "error_code": code,
             "message": msg,
+            "fix_hint": fix_hint,
+            "retryable": retryable,
             "recovery": recovery_for(code),
         }
         resp.update(exc.extra)
@@ -225,12 +236,21 @@ def _format_error_response(exc: Exception) -> dict:
     else:
         code = _classify(exc)
         msg = _safe_user_message(exc)
+    fix_hint = fix_hint_for(code)
+    retryable = retryable_for(code)
     return {
         "success": False,
-        "error": {"code": code, "message": msg},
+        "error": {
+            "code": code,
+            "message": msg,
+            "fix_hint": fix_hint,
+            "retryable": retryable,
+        },
         # Backward-compat flat fields (kept for 1 release)
         "error_code": code,
         "message": msg,
+        "fix_hint": fix_hint,
+        "retryable": retryable,
         "recovery": recovery_for(code),
     }
 
