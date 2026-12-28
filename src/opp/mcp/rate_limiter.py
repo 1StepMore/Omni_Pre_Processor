@@ -101,8 +101,16 @@ def check_rate_limit(tool_name: str = "") -> tuple[bool, str | None]:
 
 
 def rate_limit_failure_response() -> dict:
+    """Standard error response for RATE_LIMITED.
+
+    §1.6 additive contract fields: ``fix_hint`` / ``retryable`` (OPP#230).
+    """
+    from opp.errors_contract import fix_hint_for, retryable_for
+
     return {
         "success": False,
         "error_code": "RATE_LIMITED",
         "message": "Rate limit exceeded.",
+        "fix_hint": fix_hint_for("RATE_LIMITED"),
+        "retryable": retryable_for("RATE_LIMITED"),
     }

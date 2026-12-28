@@ -41,6 +41,10 @@ from mcp.server import Server
 from mcp.server.stdio import stdio_server
 import mcp.types as types
 
+from opp.errors_contract import (
+    fix_hint_for as _fix_hint_for,
+    retryable_for as _retryable_for,
+)
 from opp.mcp import common as _common
 from opp.mcp._errors import recovery_for as _recovery_for
 from opp.mcp.common import (_init_server, _signal_handler, logger)
@@ -374,9 +378,13 @@ async def _dispatch(
                         "error": {
                             "code": "OPP_UNKNOWN_TOOL",
                             "message": f"Unknown tool: {name!r}",
+                            "fix_hint": _fix_hint_for("OPP_UNKNOWN_TOOL"),
+                            "retryable": _retryable_for("OPP_UNKNOWN_TOOL"),
                         },
                         "error_code": "OPP_UNKNOWN_TOOL",
                         "message": f"Unknown tool: {name!r}",
+                        "fix_hint": _fix_hint_for("OPP_UNKNOWN_TOOL"),
+                        "retryable": _retryable_for("OPP_UNKNOWN_TOOL"),
                     }
                 ),
             )
@@ -405,9 +413,13 @@ async def _dispatch(
                             "error": {
                                 "code": "OPP_INVALID_INPUT",
                                 "message": binding_error,
+                                "fix_hint": _fix_hint_for("OPP_INVALID_INPUT"),
+                                "retryable": _retryable_for("OPP_INVALID_INPUT"),
                             },
                             "error_code": "OPP_INVALID_INPUT",
                             "message": binding_error,
+                            "fix_hint": _fix_hint_for("OPP_INVALID_INPUT"),
+                            "retryable": _retryable_for("OPP_INVALID_INPUT"),
                             "recovery": _recovery_for("OPP_INVALID_INPUT"),
                             "tool": name,
                         },
@@ -438,9 +450,13 @@ async def _dispatch(
                             "error": {
                                 "code": "OPP_INTERNAL_ERROR",
                                 "message": "An internal error occurred. Check server logs.",
+                                "fix_hint": _fix_hint_for("OPP_INTERNAL_ERROR"),
+                                "retryable": _retryable_for("OPP_INTERNAL_ERROR"),
                             },
                             "error_code": "OPP_INTERNAL_ERROR",
                             "message": "An internal error occurred. Check server logs.",
+                            "fix_hint": _fix_hint_for("OPP_INTERNAL_ERROR"),
+                            "retryable": _retryable_for("OPP_INTERNAL_ERROR"),
                             "tool": name,
                         }
                     ),

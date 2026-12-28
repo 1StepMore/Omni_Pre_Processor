@@ -108,12 +108,21 @@ All tool responses are JSON-encoded `dict`s returned as a single `TextContent` b
 ```json
 {
   "success": false,
-  "error": { "code": "OPP_PATH_DENIED", "message": "Access to the requested path was denied." },
+  "error": {
+    "code": "OPP_PATH_DENIED",
+    "message": "Access to the requested path was denied.",
+    "fix_hint": "Use a path inside OPP_MCP_ALLOWED_DIRS (no '..', no escaping symlinks) and re-issue.",
+    "retryable": false
+  },
   "error_code": "OPP_PATH_DENIED",
   "message": "Access to the requested path was denied.",
+  "fix_hint": "Use a path inside OPP_MCP_ALLOWED_DIRS (no '..', no escaping symlinks) and re-issue.",
+  "retryable": false,
   "recovery": { "strategy": "use_allowed_path", "hint": "Use a path inside OPP_MCP_ALLOWED_DIRS ..." }
 }
 ```
+
+The `error` object also carries two additive §1.6 contract fields (OPP#230): `fix_hint` is a fixed, actionable, non-empty string (an explicit caller hint wins; unknown codes get a generic fallback), and `retryable` is a bool saying whether re-issuing can help (unknown codes default to `false`). The legacy `code` / `message` pair is unchanged; the CLI `--json` envelope carries the same two fields under `error`.
 
 `content` is present only on success. The per-tool payload keys below all live under `content`.
 
@@ -421,7 +430,7 @@ A successful CLI run with `--target-format=both` writes:
 
 ## Error codes
 
-Returned in tool responses as `error_code` (and sometimes mirrored in `message`/`error` for back-compat).
+Returned in tool responses as `error_code` (and sometimes mirrored in `message`/`error` for back-compat). Every code maps to a static `fix_hint` / `retryable` pair in `src/opp/errors_contract.py`, surfaced as the additive §1.6 fields on each error envelope.
 
 | Code | Source | Meaning |
 |------|--------|---------|

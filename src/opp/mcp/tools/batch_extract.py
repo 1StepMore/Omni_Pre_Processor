@@ -20,13 +20,22 @@ from opp.mcp import common as _c
 from opp.mcp.rate_limiter import check_rate_limit
 
 
-def _error_object(code: str, message: str) -> dict[str, str]:
-    """Build the standard ``{code, message}`` error object (T-07).
+def _error_object(code: str, message: str) -> dict[str, object]:
+    """Build the standard error object (T-07) with §1.6 additive fields.
 
     Per-file failures inside a batch must never reflect raw exception text;
     callers log the detail server-side and return this envelope instead.
+    Keeps the legacy ``code`` / ``message`` pair and adds ``fix_hint`` /
+    ``retryable`` (OPP#230).
     """
-    return {"code": code, "message": message}
+    from opp.errors_contract import fix_hint_for, retryable_for
+
+    return {
+        "code": code,
+        "message": message,
+        "fix_hint": fix_hint_for(code),
+        "retryable": retryable_for(code),
+    }
 
 
 @mcp_error_boundary
