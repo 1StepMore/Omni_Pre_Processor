@@ -108,6 +108,17 @@ def test_doctor_optional_gaps_warn_and_exit_zero(monkeypatch) -> None:
     assert "[FAIL]" not in human_out
 
 
+def test_doctor_config_check_passes_with_valid_opp_config(monkeypatch, tmp_path) -> None:
+    """#232: a valid OPP config parses when PyYAML is importable, so rc stays 0."""
+    config = _write_config(tmp_path / "opp.yaml", "html:\n  enabled: true\nocr:\n  enabled: false\n")
+    monkeypatch.setenv("OPP_CONFIG_PATH", str(config))
+
+    result = doctor._check_config()
+    assert result.ok is True
+    assert result.name == "config parseable"
+    assert "not valid YAML" not in result.detail
+
+
 def test_doctor_missing_required_check_exits_one(monkeypatch) -> None:
     """A missing required check still drives rc=1."""
     monkeypatch.setattr(
