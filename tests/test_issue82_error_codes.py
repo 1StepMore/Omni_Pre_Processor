@@ -202,6 +202,20 @@ class TestCliCatchAllJson:
         assert payload["error"]["message"] == "No supported files found"
 
 
+class TestCliMissingInputPlain:
+    """Issue #233: a missing input path must speak on stderr, not be silent."""
+
+    def test_missing_input_plain_reports_stderr_and_exits_1(self, tmp_path):
+        missing = tmp_path / "no_such_file.docx"
+        proc = _run_cli(str(missing))
+
+        assert proc.returncode == 1
+        assert proc.stderr.strip(), "stderr must not be empty in plain mode"
+        assert "no supported input files found" in proc.stderr
+        assert str(missing) in proc.stderr
+        assert "opp --help" in proc.stderr
+
+
 class TestCliCatchAllUnit:
     """In-process: the guard logs everything server-side, leaks nothing."""
 

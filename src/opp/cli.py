@@ -702,6 +702,17 @@ def main(argv: list[str] | None = None) -> int:
                 _error_payload("OPP_NO_INPUT", "No supported files found"),
                 ensure_ascii=False,
             ))
+            return 1
+        # Issue #233: the plain path used to return 1 with zero output because
+        # the warning went to an unconfigured logger. Say what was missing on
+        # stderr; keep rc=1. The --json contract (OPP_NO_INPUT, rc=1) is pinned
+        # by tests/test_issue82_error_codes.py and stays unchanged.
+        missing = ", ".join(str(p) for p in args.files)
+        print(
+            f"opp: error: no supported input files found: {missing}; "
+            "check the path exists or run `opp --help`",
+            file=sys.stderr,
+        )
         return 1
 
     # Issue #191: a bare extraction with no --target-format used to exit 0
